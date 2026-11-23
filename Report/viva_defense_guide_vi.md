@@ -11,7 +11,7 @@
 | `Source/models/state.py` | Định nghĩa `PublicGameState` & `PublicCellState` (bất biến `frozen=True`). Chặn ở ngay hàm khởi tạo `__post_init__`: nếu thẻ chưa lật (`is_revealed=False`) thì bắt buộc `status=UNKNOWN` và `clue=None`. |
 | `Source/logic/variables.py` | `VariableManager`: Gán biến sơ cấp $C_1 \dots C_{N^2}$ cố định theo thứ tự row-major (`A1 -> 1, B1 -> 2...`). Biến phụ luôn cấp phát từ `N^2 + 1` trở đi (`new_aux_var`), không bao giờ lẫn với biến sơ cấp. |
 | `Source/logic/evaluator.py` | `SemanticEvaluator`: Định giá trực tiếp một phép gán đầy đủ bằng phép đếm Python thuần (không gọi `CNFEncoder`), dùng để kiểm tra độ đúng đắn của bộ mã hóa CNF và kiểm tra đề hợp lệ. |
-| `Source/logic/cnf_encoder.py` | Chuyển tự động 6 mẫu clue cốt lõi + 3 extensions sang CNF. Hỗ trợ cả **Direct Combinatorial** (tổ hợp trực tiếp, 0 biến phụ cho lực lượng) và **Sinz Sequential Counter** (mạch đếm tuần tự dùng biến phụ $s_{i,j}$). |
+| `Source/logic/cnf_encoder.py` | Chuyển tự động 6 mẫu clue cốt lõi + 5 họ extensions sang CNF. Hỗ trợ cả **Direct Combinatorial** (tổ hợp trực tiếp, 0 biến phụ cho lực lượng) và **Sinz Sequential Counter** (mạch đếm tuần tự dùng biến phụ $s_{i,j}$). |
 | `Source/solver/dpll.py` | Thuật toán DPLL tự viết 100%: `_unit_propagate` (lan truyền mệnh đề đơn), phát hiện xung đột mệnh đề rỗng `()`, `_pure_literal_eliminate`, chọn biến tất định (`FIXED_ORDER` hoặc `JEROSLOW_WANG`), đệ quy quay lui và điền `False` cho biến tự do để luôn trả về phép gán đầy đủ. |
 | `Source/agent/deductive_agent.py` | Kiểm tra hệ quả logic bằng phản chứng (`KB_t ∧ ¬C_i` và `KB_t ∧ C_i`), cài đặt thêm tối ưu **Witness-Guided Pruning** giảm gần một nửa số lần gọi SAT. |
 | `Source/agent/uniqueness.py` | Kiểm tra tính duy nhất nghiệm toàn cục bằng cách giải lần 1 tìm nghiệm $M^*$, sau đó nối thêm **mệnh đề chặn (blocking clause)** chỉ phủ định $N^2$ biến sơ cấp rồi giải lần 2. |
@@ -34,7 +34,7 @@
   * `EXACTLY(k, R)` là hội (nối danh sách mệnh đề) của `AT_MOST(k, R)` và `AT_LEAST(k, R)`.
 
 ### Câu 4: Tại sao trong thực nghiệm của nhóm, mã hóa Combinatorial lại chạy nhanh hơn Sinz Sequential Counter trên lưới 3×3 đến 5×5?
-* **Trả lời:** Bộ đếm tuần tự Sinz có ưu thế tiệm cận $O(|R|\cdot k)$ khi $|R|$ lớn (ví dụ hàng chục/trăm biến), vì tổ hợp $\binom{|R|}{k+1}$ sẽ bùng nổ mũ. Tuy nhiên trong game Griductive, kích thước vùng $|R|$ rất nhỏ (hàng/cột tối đa 5 ô, vùng lân cận tối đa 8 ô, $\binom{8}{4} = 70$ mệnh đề). Sinz sinh thêm rất nhiều biến phụ $s_{i,j}$ (trung bình ~146 biến phụ trên bài test) khiến vòng lặp Unit Propagation trong Python phải duyệt và rút gọn nhiều biến hơn gấp ~4.4 lần so với Combinatorial!
+* **Trả lời:** Bộ đếm tuần tự Sinz có ưu thế tiệm cận $O(|R|\cdot k)$ khi $|R|$ lớn (ví dụ hàng chục/trăm biến), vì tổ hợp $\binom{|R|}{k+1}$ sẽ bùng nổ mũ. Tuy nhiên trong game Griductive, kích thước vùng $|R|$ rất nhỏ (hàng/cột tối đa 5 ô, vùng lân cận tối đa 8 ô, $\binom{8}{4} = 70$ mệnh đề). Sinz sinh thêm rất nhiều biến phụ $s_{i,j}$ (trung bình 165.2 biến phụ đỉnh trên 17 màn giải được, so với 9.7 của Combinatorial) khiến số lần lan truyền tăng ~5.3 lần (359,704 so với 68,147) và tổng thời gian tăng ~5.2 lần (52.1s so với 10.1s) so với Combinatorial!
 
 ### Câu 5: Quá trình Unit Propagation trong `dpll.py` hoạt động chính xác như thế nào? Khi nào phát hiện xung đột?
 * **Trả lời:** Hàm `_unit_propagate` lặp liên tục: tìm mệnh đề có độ dài bằng 1 là `(lit,)`, gán biến tương ứng sao cho `lit = True` (`propagations += 1`), sau đó rút gọn toàn bộ tập mệnh đề:
@@ -48,7 +48,7 @@
 ### Câu 7: Trong `UniquenessChecker`, tại sao mệnh đề chặn (blocking clause) CHỈ lấy trên các biến sơ cấp $C_1 \dots C_{N^2}$ mà không đưa biến phụ vào?
 * **Trả lời:** Vì tính duy nhất nghiệm của một màn chơi Griductive được định nghĩa trên trạng thái Tội phạm/Vô tội của $N^2$ nhân vật. Trong một số phép mã hóa (như Sinz Sequential Counter khi tổng thực tế nhỏ hơn $k$), một vài biến phụ $s_{i,j}$ có thể nhận cả `True` lẫn `False` mà vẫn thỏa công thức cho **cùng một nghiệm nhân vật**. Nếu đưa cả biến phụ vào blocking clause, SAT solver có thể chỉ đổi giá trị biến phụ rồi báo nhầm là có nghiệm thứ hai!
 
-### Câu 8: Kỹ thuật `Witness-Guided Pruning` của nhóm giảm 43.7% số lần gọi SAT bằng nguyên lý nào? Có làm mất tính chính xác không?
+### Câu 8: Kỹ thuật `Witness-Guided Pruning` của nhóm giảm 45.5% số lần gọi SAT (4,370 → 2,380) bằng nguyên lý nào? Có làm mất tính chính xác không?
 * **Trả lời:** Hoàn toàn không mất tính chính xác (tương đương toán học 100%). Mỗi lần SAT solver trả về một mô hình thỏa $M$ của $KB_t$, mô hình $M$ đó đồng thời là **bằng chứng sống (witness)** chứng minh rằng với mọi ô chưa mở $j$, giá trị $C_j = M(C_j)$ chắc chắn khả thỏa cùng $KB_t$! Do đó:
   * Nếu qua các lần gọi trước, ô $j$ đã từng thấy một mô hình có $C_j = \text{True}$ VÀ một mô hình khác có $C_j = \text{False}$, thì chắc chắn cả 2 nhánh đều `SAT` $\implies$ kết luận ngay `UNKNOWN` mà tốn **0 lần gọi SAT**!
   * Nếu ô $j$ mới thấy $C_j = \text{True}$, ta chỉ cần gọi **1 truy vấn duy nhất** kiểm tra nhánh đối lập $KB_t \land \neg C_j$ thay vì gọi 2 truy vấn!
