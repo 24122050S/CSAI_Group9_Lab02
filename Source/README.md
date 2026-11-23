@@ -6,11 +6,11 @@ A complete, no-guess **Griductive** game implementation and propositional deduct
 
 ## 1. Key Features Aligned with Specification
 
-* **Playable Interactive GUI (`gui/`):**
-  * Displays $N \times N$ coordinates (`A1..E5`), character names & professions, face-up clues, and face-down cards.
-  * Supports calling unrevealed suspects `INNOCENT` or `CRIMINAL`, strictly distinguishing `ACCEPTED`, `NOT_PROVABLE` (neither verdict forced — even if guessed right by luck!), and `CONTRADICTED` (opposite verdict forced).
-  * Click any revealed card to visually highlight all referenced/counted cells on the board.
-  * Built-in controls: **Stage Selector**, **Load Custom JSON**, **Restart**, **Hint** (with deletion-based Minimal Unsatisfiable Subset clue highlighting), **Step**, **Auto Solve** (with speed control), and **Check Uniqueness**.
+* **Playable Interactive Detective Dossier GUI (`gui/`):**
+  * Instant bilingual toggle (**Vietnamese** default / **English**), **Light Study & Dark Noir** themes with illustrated desk backgrounds & 15 custom character portraits, and a pure Web Audio **Jazz-Noir BGM & SFX** controller with volume slider & mute toggle.
+  * Displays $N \times N$ coordinates (`A1..E5`), character names & professions, face-up clues, face-down cards, suspect scratchpad pencil notes, clue dimming, and quick Row/Column/Profession counters.
+  * Supports calling unrevealed suspects `INNOCENT` or `CRIMINAL`, strictly distinguishing `ACCEPTED`, `NOT_PROVABLE` (neither verdict forced — even if guessed right by luck!), `CONTRADICTED` (opposite verdict forced), and `INCONSISTENT_KB`.
+  * Built-in controls: **Stage Selector**, **Load Custom JSON**, **Restart**, **Hint** (with deletion-based Minimal Unsatisfiable Subset clue highlighting), **Step**, **Auto Solve** (with speed control), **Live $KB_t$ CNF Inspector** (with DIMACS `.cnf` export), **Live DPLL A/B Strategy Benchmark**, **Click-to-Replay Trace**, and **Check Uniqueness**.
 * **Strict Role Separation (`engine/` vs `agent/`):**
   * `GameEngine` privately owns hidden statuses and unrevealed clues.
   * `DeductiveLogicAgent` and `HintEngine` receive **only** immutable `PublicGameState` snapshots.

@@ -11,6 +11,12 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+# Prevent UnicodeEncodeError (e.g. '∩', '¬', '∧', Vietnamese text) on Windows cp1252 consoles
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 
 def run_cli_solve(puzzle_path: str, encoding: str, heuristic: str, prune: bool) -> None:
     from agent.deductive_agent import DeductiveLogicAgent
