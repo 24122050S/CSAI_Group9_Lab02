@@ -77,6 +77,49 @@ class TestGUIWebEndpoints(unittest.TestCase):
         uniq = self.client.post("/api/uniqueness").get_json()["uniqueness"]
         self.assertTrue(uniq["is_unique"])
 
+    def test_live_ab_compare_does_not_mutate_active_board(self) -> None:
+        self.client.post("/api/load", json={"puzzle_id": "4x4_06_coupled_crucible"})
+        before_state = self.client.get("/api/state").get_json()["state"]
+        revealed_before = before_state["revealed_count"]
+
+        cmp_resp = self.client.post("/api/compare").get_json()
+        self.assertTrue(cmp_resp["ok"])
+        runs = {r["id"]: r for r in cmp_resp["comparison"]["runs"]}
+        self.assertLess(runs["jeroslow_wang"]["backtracks"], runs["fixed_order"]["backtracks"])
+        self.assertLess(runs["jw_pruned"]["sat_calls"], runs["jeroslow_wang"]["sat_calls"])
+
+        after_state = self.client.get("/api/state").get_json()["state"]
+        self.assertEqual(after_state["revealed_count"], revealed_before)
+
+    def test_idempotent_step_after_solved_stuck_and_inconsistent_edge_cases(self) -> None:
+        # 1. Repeated /api/step after SOLVED must NOT append duplicate traces
+        self.client.post("/api/load", json={"puzzle_id": "3x3_01_core_intro"})
+        solved = self.client.post("/api/auto_solve").get_json()
+        cnt_solved = len(solved["telemetry"]["traces"])
+        extra = self.client.post("/api/step").get_json()
+        self.assertEqual(len(extra["telemetry"]["traces"]), cnt_solved)
+
+        # 2. Repeated /api/step after STUCK must NOT append duplicate STUCK traces
+        self.client.post("/api/load", json={"puzzle_id": "3x3_04_ambiguous_case"})
+        stuck = self.client.post("/api/auto_solve").get_json()
+        cnt_stuck = len(stuck["telemetry"]["traces"])
+        extra_stuck = self.client.post("/api/step").get_json()
+        self.assertEqual(len(extra_stuck["telemetry"]["traces"]), cnt_stuck)
+
+        # 3. Verdict on inconsistent puzzle returns INCONSISTENT_KB cleanly
+        self.client.post("/api/load", json={"puzzle_id": "3x3_05_inconsistent_case"})
+        v_inc = self.client.post(
+            "/api/verdict", json={"cell_id": "C1", "verdict": "CRIMINAL"}
+        ).get_json()
+        self.assertEqual(v_inc["submission"]["status_code"], "INCONSISTENT_KB")
+
+        # 4. Compound Vietnamese clues preserve capitalized suspect names once revealed
+        self.client.post("/api/load", json={"puzzle_id": "3x3_06_compound_connected"})
+        r_cmp = self.client.post("/api/auto_solve").get_json()
+        b1_cell = next(c for c in r_cmp["state"]["cells"] if c["cell_id"] == "B1")
+        self.assertIn("Clara (C1)", b1_cell["clue"]["text_vi"])
+        self.assertNotIn("clara", b1_cell["clue"]["text_vi"])
+
 
 if __name__ == "__main__":
     unittest.main()

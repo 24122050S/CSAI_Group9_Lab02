@@ -25,6 +25,7 @@ class GUISessionState:
     """Server-side game & telemetry state maintaining strict Engine/Agent separation."""
 
     def __init__(self, puzzles_dir: Path) -> None:
+        self.lock = threading.RLock()
         self.puzzles_dir = puzzles_dir
         self.encoding_mode = EncodingMode.COMBINATORIAL
         self.heuristic = BranchingHeuristic.FIXED_ORDER
@@ -39,7 +40,8 @@ class GUISessionState:
             if "3x3_01_core_intro" in self.catalog
             else next(iter(self.catalog))
         )
-        self.engine: GameEngine = self._load_engine_by_id(default_pid)
+        self.current_puzzle: SecretPuzzleData = PuzzleLoader.load_file(self.catalog[default_pid])
+        self.engine: GameEngine = GameEngine(self.current_puzzle, encoding_mode=self.encoding_mode)
         self.traces: list[DeductionStepTrace] = []
         self.cumulative_stats = SolverStats()
         self.total_sat_calls = 0
@@ -59,8 +61,8 @@ class GUISessionState:
         if puzzle_id not in self.catalog:
             self.refresh_catalog()
         path = self.catalog[puzzle_id]
-        puzzle = PuzzleLoader.load_file(path)
-        return GameEngine(puzzle, encoding_mode=self.encoding_mode)
+        self.current_puzzle = PuzzleLoader.load_file(path)
+        return GameEngine(self.current_puzzle, encoding_mode=self.encoding_mode)
 
     def load_puzzle_id(self, puzzle_id: str) -> None:
         self.engine = self._load_engine_by_id(puzzle_id)
@@ -68,6 +70,7 @@ class GUISessionState:
 
     def load_custom_puzzle(self, raw_data: dict[str, Any]) -> SecretPuzzleData:
         puzzle = PuzzleLoader.from_dict(raw_data)
+        self.current_puzzle = puzzle
         self.engine = GameEngine(puzzle, encoding_mode=self.encoding_mode)
         self.reset_telemetry()
         return puzzle
@@ -217,6 +220,7 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
         template_folder=str(base_dir / "templates"),
         static_folder=str(base_dir / "static"),
     )
+    app.config["TEMPLATES_AUTO_RELOAD"] = True
     session = GUISessionState(resolved_puzzles)
 
     @app.get("/")
@@ -242,44 +246,49 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
 
     @app.get("/api/state")
     def get_state():
-        return jsonify(session.build_payload())
+        with session.lock:
+            return jsonify(session.build_payload())
 
     @app.get("/api/cnf")
     def inspect_cnf():
-        return jsonify({"ok": True, "cnf": session.build_cnf_inspection()})
+        with session.lock:
+            return jsonify({"ok": True, "cnf": session.build_cnf_inspection()})
 
     @app.post("/api/load")
     def load_puzzle():
         body = request.get_json(force=True) or {}
         try:
-            if "puzzle_json" in body and body["puzzle_json"] is not None:
-                session.load_custom_puzzle(body["puzzle_json"])
-            else:
-                pid = str(body.get("puzzle_id", "")).strip()
-                session.load_puzzle_id(pid)
-            return jsonify({"ok": True, **session.build_payload()})
+            with session.lock:
+                if "puzzle_json" in body and body["puzzle_json"] is not None:
+                    session.load_custom_puzzle(body["puzzle_json"])
+                else:
+                    pid = str(body.get("puzzle_id", "")).strip()
+                    session.load_puzzle_id(pid)
+                return jsonify({"ok": True, **session.build_payload()})
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
     @app.post("/api/restart")
     def restart_puzzle():
-        session.restart()
-        return jsonify({"ok": True, **session.build_payload()})
+        with session.lock:
+            session.restart()
+            return jsonify({"ok": True, **session.build_payload()})
 
     @app.post("/api/settings")
     def update_settings():
         body = request.get_json(force=True) or {}
         try:
-            if "encoding_mode" in body:
-                session.encoding_mode = EncodingMode(str(body["encoding_mode"]).upper())
-                session.engine._encoding_mode = session.encoding_mode
-            if "heuristic" in body:
-                session.heuristic = BranchingHeuristic(str(body["heuristic"]).upper())
-            if "use_pure_literal" in body:
-                session.use_pure_literal = bool(body["use_pure_literal"])
-            if "use_witness_pruning" in body:
-                session.use_witness_pruning = bool(body["use_witness_pruning"])
-            return jsonify({"ok": True, **session.build_payload()})
+            with session.lock:
+                if "encoding_mode" in body:
+                    session.encoding_mode = EncodingMode(str(body["encoding_mode"]).upper())
+                    session.engine.set_encoding_mode(session.encoding_mode)
+                if "heuristic" in body:
+                    session.heuristic = BranchingHeuristic(str(body["heuristic"]).upper())
+                if "use_pure_literal" in body:
+                    session.use_pure_literal = bool(body["use_pure_literal"])
+                if "use_witness_pruning" in body:
+                    session.use_witness_pruning = bool(body["use_witness_pruning"])
+                return jsonify({"ok": True, **session.build_payload()})
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
@@ -287,137 +296,264 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
     def submit_verdict():
         body = request.get_json(force=True) or {}
         try:
-            cell_id = str(body["cell_id"]).strip()
-            verdict = Status(str(body["verdict"]).strip().upper())
+            with session.lock:
+                cell_id = str(body["cell_id"]).strip()
+                verdict = Status(str(body["verdict"]).strip().upper())
 
-            # Pre-capture public entailment proof on KB_t so manual moves also log into Trace!
-            pre_state = session.engine.get_public_state()
-            resolved_cid = pre_state.board.resolve_cell_id(cell_id)
-            already_open = pre_state.get_cell(resolved_cid).is_revealed
+                # Pre-capture public entailment proof on KB_t so manual moves also log into Trace!
+                pre_state = session.engine.get_public_state()
+                resolved_cid = pre_state.board.resolve_cell_id(cell_id)
+                already_open = pre_state.get_cell(resolved_cid).is_revealed
 
-            agent = session.make_agent()
-            _, entailed_st, sat_queries, kb_pre = agent.classify_single_cell(
-                pre_state, resolved_cid
-            )
+                agent = session.make_agent()
+                _, entailed_st, sat_queries, kb_pre = agent.classify_single_cell(
+                    pre_state, resolved_cid
+                )
 
-            res = session.engine.submit_verdict(resolved_cid, verdict)
+                res = session.engine.submit_verdict(resolved_cid, verdict)
 
-            if not already_open:
-                step_stats = SolverStats()
-                for q in sat_queries:
-                    step_stats.merge(q.stats)
-                session.cumulative_stats.merge(step_stats)
-                session.total_sat_calls += len(sat_queries)
+                if not already_open:
+                    step_stats = SolverStats()
+                    for q in sat_queries:
+                        step_stats.merge(q.stats)
+                    session.cumulative_stats.merge(step_stats)
+                    session.total_sat_calls += len(sat_queries)
 
-                if res.status_code == VerdictStatus.ACCEPTED:
-                    post_state = session.engine.get_public_state()
-                    new_clue = res.revealed_clue
-                    manual_trace = DeductionStepTrace(
-                        step_number=len(session.traces) + 1,
-                        active_clue_ids=kb_pre.active_clue_ids,
-                        num_primary_vars=kb_pre.num_primary_vars,
-                        num_aux_vars=kb_pre.num_aux_vars,
-                        num_clauses=kb_pre.num_clauses,
-                        sat_queries=tuple(sat_queries),
-                        classifications={resolved_cid: entailed_st},
-                        forced_count_in_step=1,
-                        chosen_cell=resolved_cid,
-                        chosen_character= f"{res.character_name} [Manual]",
-                        verdict=verdict,
-                        newly_revealed_clue_id=new_clue.clue_id if new_clue else None,
-                        newly_revealed_clue_text=(
-                            new_clue.render_text(pre_state.board) if new_clue else None
-                        ),
-                        step_stats=step_stats,
-                        terminal_state=(
-                            AgentTerminalState.SOLVED
-                            if post_state.is_solved
-                            else AgentTerminalState.IN_PROGRESS
-                        ),
-                    )
-                    session.traces.append(manual_trace)
+                    if res.status_code == VerdictStatus.ACCEPTED:
+                        post_state = session.engine.get_public_state()
+                        new_clue = res.revealed_clue
+                        manual_trace = DeductionStepTrace(
+                            step_number=len(session.traces) + 1,
+                            active_clue_ids=kb_pre.active_clue_ids,
+                            num_primary_vars=kb_pre.num_primary_vars,
+                            num_aux_vars=kb_pre.num_aux_vars,
+                            num_clauses=kb_pre.num_clauses,
+                            sat_queries=tuple(sat_queries),
+                            classifications={resolved_cid: entailed_st},
+                            forced_count_in_step=1,
+                            chosen_cell=resolved_cid,
+                            chosen_character=f"{res.character_name} [Manual]",
+                            verdict=verdict,
+                            newly_revealed_clue_id=new_clue.clue_id if new_clue else None,
+                            newly_revealed_clue_text=(
+                                new_clue.render_text(pre_state.board) if new_clue else None
+                            ),
+                            step_stats=step_stats,
+                            terminal_state=(
+                                AgentTerminalState.SOLVED
+                                if post_state.is_solved
+                                else AgentTerminalState.IN_PROGRESS
+                            ),
+                        )
+                        session.traces.append(manual_trace)
 
-            return jsonify(
-                {
-                    "ok": True,
-                    "submission": res.to_dict(session.engine.board),
-                    **session.build_payload(),
-                }
-            )
+                return jsonify(
+                    {
+                        "ok": True,
+                        "submission": res.to_dict(session.engine.board),
+                        **session.build_payload(),
+                    }
+                )
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
     @app.get("/api/highlight/<cell_id>")
     def highlight_clue(cell_id: str):
         try:
-            hl = session.engine.get_revealed_clue_highlights(cell_id)
-            return jsonify({"ok": True, "highlight": hl})
+            with session.lock:
+                hl = session.engine.get_revealed_clue_highlights(cell_id)
+                return jsonify({"ok": True, "highlight": hl})
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
     @app.post("/api/hint")
     def get_hint():
-        pub_state = session.engine.get_public_state()
-        hint = HintEngine.get_hint(pub_state, encoding_mode=session.encoding_mode)
-        return jsonify({"ok": True, "hint": hint.to_dict()})
+        with session.lock:
+            pub_state = session.engine.get_public_state()
+            hint = HintEngine.get_hint(pub_state, encoding_mode=session.encoding_mode)
+            return jsonify({"ok": True, "hint": hint.to_dict()})
 
     @app.post("/api/step")
     def step_solve():
-        agent = session.make_agent()
-        step_num = len(session.traces) + 1
-        trace = agent.step(session.engine, step_index=step_num)
-        session.traces.append(trace)
-        session.cumulative_stats.merge(trace.step_stats)
-        session.total_sat_calls += len(trace.sat_queries)
-        return jsonify(
-            {
-                "ok": True,
-                "step_trace": trace.to_dict(),
-                **session.build_payload(),
-            }
-        )
+        with session.lock:
+            pub_state = session.engine.get_public_state()
+            # Idempotent guard: avoid appending duplicate terminal traces if already SOLVED / STUCK / INCONSISTENT
+            if pub_state.is_solved and session.traces:
+                return jsonify(
+                    {
+                        "ok": True,
+                        "step_trace": session.traces[-1].to_dict(),
+                        **session.build_payload(),
+                    }
+                )
+            if (
+                session.traces
+                and session.traces[-1].chosen_cell is None
+                and session.traces[-1].terminal_state
+                in (AgentTerminalState.STUCK, AgentTerminalState.INCONSISTENT, AgentTerminalState.SOLVED)
+            ):
+                return jsonify(
+                    {
+                        "ok": True,
+                        "step_trace": session.traces[-1].to_dict(),
+                        **session.build_payload(),
+                    }
+                )
+
+            agent = session.make_agent()
+            step_num = len(session.traces) + 1
+            trace = agent.step(session.engine, step_index=step_num)
+            if not pub_state.is_solved:
+                session.traces.append(trace)
+                session.cumulative_stats.merge(trace.step_stats)
+                session.total_sat_calls += len(trace.sat_queries)
+            return jsonify(
+                {
+                    "ok": True,
+                    "step_trace": trace.to_dict(),
+                    **session.build_payload(),
+                }
+            )
 
     @app.post("/api/auto_solve")
     def auto_solve():
-        agent = session.make_agent()
-        report = agent.solve(session.engine)
-        offset = len(session.traces)
-        for idx, tr in enumerate(report.steps, start=1):
-            adjusted = DeductionStepTrace(
-                step_number=offset + idx,
-                active_clue_ids=tr.active_clue_ids,
-                num_primary_vars=tr.num_primary_vars,
-                num_aux_vars=tr.num_aux_vars,
-                num_clauses=tr.num_clauses,
-                sat_queries=tr.sat_queries,
-                classifications=tr.classifications,
-                forced_count_in_step=tr.forced_count_in_step,
-                chosen_cell=tr.chosen_cell,
-                chosen_character=tr.chosen_character,
-                verdict=tr.verdict,
-                newly_revealed_clue_id=tr.newly_revealed_clue_id,
-                newly_revealed_clue_text=tr.newly_revealed_clue_text,
-                step_stats=tr.step_stats,
-                terminal_state=tr.terminal_state,
+        with session.lock:
+            pre_state = session.engine.get_public_state()
+            already_halted = (
+                bool(session.traces)
+                and session.traces[-1].chosen_cell is None
+                and session.traces[-1].terminal_state
+                in (AgentTerminalState.STUCK, AgentTerminalState.INCONSISTENT)
             )
-            session.traces.append(adjusted)
-        session.cumulative_stats.merge(report.total_stats)
-        session.total_sat_calls += report.total_sat_calls
-        return jsonify(
-            {
-                "ok": True,
-                "report": report.to_dict(),
-                **session.build_payload(),
-            }
-        )
+            agent = session.make_agent()
+            report = agent.solve(session.engine)
+            if not pre_state.is_solved and not already_halted:
+                offset = len(session.traces)
+                for idx, tr in enumerate(report.steps, start=1):
+                    adjusted = DeductionStepTrace(
+                        step_number=offset + idx,
+                        active_clue_ids=tr.active_clue_ids,
+                        num_primary_vars=tr.num_primary_vars,
+                        num_aux_vars=tr.num_aux_vars,
+                        num_clauses=tr.num_clauses,
+                        sat_queries=tr.sat_queries,
+                        classifications=tr.classifications,
+                        forced_count_in_step=tr.forced_count_in_step,
+                        chosen_cell=tr.chosen_cell,
+                        chosen_character=tr.chosen_character,
+                        verdict=tr.verdict,
+                        newly_revealed_clue_id=tr.newly_revealed_clue_id,
+                        newly_revealed_clue_text=tr.newly_revealed_clue_text,
+                        step_stats=tr.step_stats,
+                        terminal_state=tr.terminal_state,
+                    )
+                    session.traces.append(adjusted)
+                session.cumulative_stats.merge(report.total_stats)
+                session.total_sat_calls += report.total_sat_calls
+            return jsonify(
+                {
+                    "ok": True,
+                    "report": report.to_dict(),
+                    **session.build_payload(),
+                }
+            )
 
     @app.post("/api/uniqueness")
     def check_uniqueness():
-        uniq = session.engine.check_complete_uniqueness(
-            include_opening_verdicts=True,
-            encoding_mode=session.encoding_mode,
-        )
-        return jsonify({"ok": True, "uniqueness": uniq.to_dict()})
+        with session.lock:
+            uniq = session.engine.check_complete_uniqueness(
+                include_opening_verdicts=True,
+                encoding_mode=session.encoding_mode,
+            )
+            return jsonify({"ok": True, "uniqueness": uniq.to_dict()})
+
+    @app.post("/api/compare")
+    def compare_solver_configs():
+        """Run isolated A/B solver benchmark on the current stage without mutating active board."""
+        try:
+            puzzle = session.current_puzzle
+            configs = [
+                (
+                    "fixed_order",
+                    "Fixed Order",
+                    "Thứ tự biến cố định",
+                    BranchingHeuristic.FIXED_ORDER,
+                    False,
+                    False,
+                ),
+                (
+                    "jeroslow_wang",
+                    "Jeroslow-Wang",
+                    "Jeroslow-Wang tất định",
+                    BranchingHeuristic.JEROSLOW_WANG,
+                    False,
+                    False,
+                ),
+                (
+                    "jw_pruned",
+                    "JW + PLE + Witness",
+                    "JW + PLE + Cắt tỉa Witness",
+                    BranchingHeuristic.JEROSLOW_WANG,
+                    True,
+                    True,
+                ),
+            ]
+            runs: list[dict[str, Any]] = []
+            for cid, label_en, label_vi, heur, use_ple, use_prune in configs:
+                sandbox_engine = GameEngine(puzzle, encoding_mode=EncodingMode.COMBINATORIAL)
+                sandbox_agent = DeductiveLogicAgent(
+                    encoding_mode=EncodingMode.COMBINATORIAL,
+                    heuristic=heur,
+                    use_pure_literal=use_ple,
+                    use_witness_pruning=use_prune,
+                    timeout_sec=15.0,
+                )
+                rep = sandbox_agent.solve(sandbox_engine)
+                runs.append(
+                    {
+                        "id": cid,
+                        "label_en": label_en,
+                        "label_vi": label_vi,
+                        "terminal_state": rep.terminal_state.value,
+                        "deduction_steps": rep.deduction_steps,
+                        "reveal_waves": rep.reveal_waves,
+                        "sat_calls": rep.total_sat_calls,
+                        "decisions": rep.total_stats.decisions,
+                        "propagations": rep.total_stats.propagations,
+                        "backtracks": rep.total_stats.backtracks,
+                        "runtime_ms": round(rep.wall_runtime_sec * 1000.0, 2),
+                    }
+                )
+
+            # Also compare CNF formula compactness on current public KB_t
+            pub_state = session.engine.get_public_state()
+            kb_comb = CNFEncoder(pub_state.board, encoding_mode=EncodingMode.COMBINATORIAL).build_from_public_state(pub_state)
+            kb_seq = CNFEncoder(pub_state.board, encoding_mode=EncodingMode.SEQUENTIAL).build_from_public_state(pub_state)
+
+            return jsonify(
+                {
+                    "ok": True,
+                    "comparison": {
+                        "puzzle_id": puzzle.puzzle_id,
+                        "title": puzzle.title,
+                        "grid_size": puzzle.board.grid_size,
+                        "runs": runs,
+                        "kb_encoding_compare": {
+                            "step_number": pub_state.step_number,
+                            "combinatorial": {
+                                "clauses": kb_comb.num_clauses,
+                                "aux_vars": kb_comb.num_aux_vars,
+                            },
+                            "sequential": {
+                                "clauses": kb_seq.num_clauses,
+                                "aux_vars": kb_seq.num_aux_vars,
+                            },
+                        },
+                    },
+                }
+            )
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
 
     return app
 

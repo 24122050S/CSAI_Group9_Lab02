@@ -379,12 +379,17 @@ class Clue:
             return f"All {role_plural} in {reg_str} are orthogonally connected."
         if ct == ClueType.COMPOUND:
             parts = [sc.render_text(board).rstrip(".") for sc in self.sub_clues]
+            en_starters = ("There ", "Exactly ", "At ", "All ", "Either ", "If ", "The ")
+
+            def _low_en(s: str) -> str:
+                return (s[0].lower() + s[1:]) if s.startswith(en_starters) else s
+
             if self.operator == CompoundOperator.AND:
-                return " and ".join(parts) + "."
+                return " and ".join([parts[0]] + [_low_en(p) for p in parts[1:]]) + "."
             if self.operator == CompoundOperator.OR:
-                return "Either " + " or ".join(parts) + "."
+                return "Either " + " or ".join(_low_en(p) for p in parts) + "."
             if self.operator == CompoundOperator.IMPLIES and len(parts) == 2:
-                return f"If {parts[0][0].lower() + parts[0][1:]}, then {parts[1][0].lower() + parts[1][1:]}."
+                return f"If {_low_en(parts[0])}, then {_low_en(parts[1])}."
             return f" {self.operator.value if self.operator else 'AND'} ".join(parts) + "."
         return ct.value
 
@@ -443,16 +448,19 @@ class Clue:
             return f"Các {role_vi} ở {reg_vi} đứng liền kề nhau (liên thông cạnh)."
         if ct == ClueType.COMPOUND:
             parts = [sc.render_text_vi(board).rstrip(".") for sc in self.sub_clues]
+            vi_starters = ("Có ", "Không ", "Số ", "Các ", "Hoặc ", "Nếu ")
+
+            def _low_vi(s: str) -> str:
+                return (s[0].lower() + s[1:]) if s.startswith(vi_starters) else s
+
             if self.operator == CompoundOperator.AND:
-                lowered = [parts[0]] + [p[0].lower() + p[1:] if p else p for p in parts[1:]]
+                lowered = [parts[0]] + [_low_vi(p) for p in parts[1:]]
                 return "; đồng thời ".join(lowered) + "."
             if self.operator == CompoundOperator.OR:
-                lowered = [p[0].lower() + p[1:] if p else p for p in parts]
+                lowered = [_low_vi(p) for p in parts]
                 return "Hoặc " + ", hoặc ".join(lowered) + "."
             if self.operator == CompoundOperator.IMPLIES and len(parts) == 2:
-                p0 = parts[0][0].lower() + parts[0][1:] if parts[0] else ""
-                p1 = parts[1][0].lower() + parts[1][1:] if parts[1] else ""
-                return f"Nếu {p0}, thì {p1}."
+                return f"Nếu {_low_vi(parts[0])}, thì {_low_vi(parts[1])}."
             return " và ".join(parts) + "."
         return ct.value
 

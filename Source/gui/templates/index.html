@@ -1,84 +1,214 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Griductive Solver — Trò Chơi Suy Luận Logic Mệnh Đề (CSC14003)</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23d93848'/><text x='16' y='23' font-family='sans-serif' font-size='20' font-weight='bold' text-anchor='middle' fill='white'>G</text></svg>" />
+  <title>Griductive Solver — Hồ Sơ Thám Tử Logic Mệnh Đề (CSC14003)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><circle cx='14' cy='14' r='6.5' fill='none' stroke='%23f59e0b' stroke-width='2.6'/><line x1='19' y1='19' x2='25' y2='25' stroke='%23f59e0b' stroke-width='2.8' stroke-linecap='round'/></svg>" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <!-- Clean Single-Line Application Header -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-badge">G</div>
+      <div class="brand-badge" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="7" />
+          <line x1="17.2" y1="17.2" x2="24" y2="24" />
+          <path d="M9.5 12h5M12 9.5v5" stroke-width="1.9" />
+        </svg>
+      </div>
       <div>
-        <h1>Griductive Solver</h1>
-        <p id="lblSubtitle" class="subtitle">Trò chơi Suy luận Logic Mệnh đề — Không Đoán Mò (CNF &amp; DPLL SAT)</p>
+        <div class="brand-title-row">
+          <h1>Griductive Solver</h1>
+          <span class="course-chip">CSC14003 • Lab 02</span>
+        </div>
+        <p id="lblSubtitle" class="subtitle">Hồ sơ Thám tử Suy luận Logic Mệnh đề — Không Đoán Mò (CNF &amp; Custom DPLL SAT)</p>
       </div>
     </div>
 
-    <div class="controls-bar">
-      <div class="control-group">
-        <label id="lblStage" for="puzzleSelect">Màn chơi</label>
+    <div class="header-right">
+      <div class="stage-picker-group">
+        <label id="lblStage" for="puzzleSelect">Hồ sơ vụ án</label>
         <select id="puzzleSelect" title="Chọn màn chơi có sẵn"></select>
-        <label id="lblUploadJson" class="btn btn-outline file-upload-btn" title="Tải file màn chơi JSON tùy chỉnh">
+        <label id="lblUploadJson" class="btn btn-ghost file-upload-btn" title="Tải file màn chơi JSON tùy chỉnh">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 13V3m0 0L6.5 6.5M10 3l3.5 3.5M3 14v2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2"/></svg>
           <span id="txtUploadJson">Tải JSON</span>
           <input type="file" id="jsonFileInput" accept=".json" hidden />
         </label>
       </div>
 
-      <div class="control-group">
-        <button id="btnRestart" class="btn btn-outline" title="Đặt lại bàn cờ về trạng thái mở đầu">Chơi lại</button>
-        <button id="btnHint" class="btn btn-hint" title="Gợi ý ô suy luận tiếp theo &amp; manh mối liên quan (không đọc đáp án ẩn)">Gợi ý</button>
-        <button id="btnStep" class="btn btn-primary" title="Chạy 1 bước suy diễn tự động">Giải 1 bước</button>
-        <button id="btnAutoSolve" class="btn btn-accent" title="Tự động giải từng bước">Tự động giải</button>
+      <div class="header-utility-group">
+        <div class="audio-pod" title="Nhạc nền Jazz Noir &amp; Âm lượng (Phím M để Bật/Tắt)">
+          <button id="btnAudioToggle" class="audio-toggle-btn" type="button" aria-label="Bật hoặc tắt âm thanh">
+            <span id="audioIconWrap" class="icon-inline"></span>
+          </button>
+          <input type="range" id="volSlider" class="vol-slider" min="0" max="100" value="45" aria-label="Âm lượng nhạc nền" />
+          <span id="lblVolPct" class="vol-pct">45%</span>
+        </div>
+
+        <button id="btnShortcutsHelp" class="btn btn-ghost btn-icon-text" title="Xem danh sách phím tắt bàn phím">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M6 12h8"/></svg>
+          <span id="txtShortcuts">Phím tắt</span>
+        </button>
+
+        <button id="btnThemeToggle" class="btn btn-ghost btn-icon-text" title="Chuyển đổi giao diện Sáng (Hồ sơ giấy) / Tối (Phòng thám tử)">
+          <span id="themeIconWrap" class="icon-inline"></span>
+          <span id="txtTheme">Tối</span>
+        </button>
+
+        <button id="btnLangToggle" class="lang-segmented" title="Chuyển đổi ngôn ngữ Tiếng Việt / English (Phím L)">
+          <span id="langViPill" class="lang-opt active">VI</span>
+          <span id="langEnPill" class="lang-opt">EN</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Dedicated Grouped Action Toolbar -->
+  <nav class="action-dock" aria-label="Điều khiển trò chơi và bộ giải">
+    <div class="dock-pod">
+      <span class="pod-label" id="lblPodPlay">Điều tra</span>
+      <button id="btnRestart" class="btn btn-subtle" title="Đặt lại bàn cờ về trạng thái mở đầu (Phím R)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3.5 10a6.5 6.5 0 1 1 1.9 4.6"/><polyline points="3 15 3.5 10 8.5 10.5"/></svg>
+        <span id="txtRestart">Chơi lại</span>
+      </button>
+      <button id="btnHint" class="btn btn-hint" title="Gợi ý MUS: Tìm ô suy luận tiếp theo &amp; tập manh mối tối tiểu (Phím H)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 2a5.5 5.5 0 0 0-3.3 9.9c.5.4.8 1 .8 1.6V15h5v-1.5c0-.6.3-1.2.8-1.6A5.5 5.5 0 0 0 10 2Z"/><line x1="8" y1="17.5" x2="12" y2="17.5"/></svg>
+        <span id="txtHint">Gợi ý</span>
+      </button>
+      <button id="btnClearNotes" class="btn btn-subtle" hidden title="Xóa toàn bộ ghi chú nháp và đánh dấu lời khai đã dùng">
+        <span id="txtClearNotes">Xóa nháp</span>
+      </button>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-pod">
+      <span class="pod-label" id="lblPodSolver">Bộ giải DPLL</span>
+      <button id="btnStep" class="btn btn-primary" title="Chạy 1 bước suy diễn phản chứng SAT (Phím Space)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 13 10 5 16 5 4"/><line x1="15.5" y1="4.5" x2="15.5" y2="15.5"/></svg>
+        <span id="txtStep">Giải 1 bước</span>
+      </button>
+      <div class="autosolve-combo">
+        <button id="btnAutoSolve" class="btn btn-accent" title="Tự động giải từng bước đến khi hoàn tất">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3.5 16 10 5 16.5 5 3.5"/></svg>
+          <span id="txtAutoSolve">Tự động giải</span>
+        </button>
         <select id="speedSelect" class="speed-select" title="Tốc độ chạy tự động">
           <option value="650">Vừa (0.65s)</option>
           <option value="1100">Chậm / Demo (1.1s)</option>
           <option value="220">Nhanh (0.22s)</option>
           <option value="0">Tức thì</option>
         </select>
-        <button id="btnInspectCNF" class="btn btn-cnf" title="Soi trực tiếp các mệnh đề CNF của kho tri thức hiện tại">Soi CNF (KB<sub>t</sub>)</button>
-        <button id="btnUniqueness" class="btn btn-outline" title="Kiểm tra tính duy nhất nghiệm của toàn bộ manh mối">Kiểm tra Duy nhất</button>
-        <button id="btnLangToggle" class="btn btn-outline" title="Chuyển đổi ngôn ngữ Tiếng Việt / English">🇻🇳 Tiếng Việt</button>
       </div>
     </div>
-  </header>
 
+    <div class="dock-divider"></div>
+
+    <div class="dock-pod">
+      <span class="pod-label" id="lblPodLab">Phân tích AI</span>
+      <button id="btnInspectCNF" class="btn btn-amber" title="Soi trực tiếp các mệnh đề CNF của kho tri thức KB_t (Phím C)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="6 6 2 10 6 14"/><polyline points="14 6 18 10 14 14"/><line x1="11.5" y1="4" x2="8.5" y2="16"/></svg>
+        <span id="txtInspectCNF">Soi CNF (KB<sub>t</sub>)</span>
+      </button>
+      <button id="btnCompareDPLL" class="btn btn-subtle" title="Chạy so sánh trực tiếp Fixed Order vs. Jeroslow-Wang vs. Witness Pruning trên màn này (Phím B)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="4" y1="16" x2="4" y2="9"/><line x1="10" y1="16" x2="10" y2="4"/><line x1="16" y1="16" x2="16" y2="11"/></svg>
+        <span id="txtCompareDPLL">So sánh DPLL</span>
+      </button>
+      <button id="btnUniqueness" class="btn btn-subtle" title="Kiểm tra tính duy nhất nghiệm của toàn bộ tập manh mối">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 2.5 3.5 5.5v4.8c0 4.2 2.8 7.9 6.5 9.2 3.7-1.3 6.5-5 6.5-9.2V5.5L10 2.5Z"/><polyline points="7.2 10.3 9.2 12.3 13 8.2"/></svg>
+        <span id="txtUniqueness">Kiểm tra Duy nhất</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Collapsible Keyboard Shortcut Strip -->
+  <div id="shortcutStrip" class="shortcut-strip" hidden>
+    <span class="sc-item"><kbd>Space</kbd> <span id="scStep">Giải 1 bước</span></span>
+    <span class="sc-item"><kbd>H</kbd> <span id="scHint">Gợi ý MUS</span></span>
+    <span class="sc-item"><kbd>R</kbd> <span id="scRestart">Chơi lại</span></span>
+    <span class="sc-item"><kbd>C</kbd> <span id="scCnf">Soi CNF</span></span>
+    <span class="sc-item"><kbd>B</kbd> <span id="scBench">So sánh DPLL</span></span>
+    <span class="sc-item"><kbd>M</kbd> <span id="scMute">Bật / Tắt nhạc</span></span>
+    <span class="sc-item"><kbd>D</kbd> <span id="scTheme">Sáng / Tối</span></span>
+    <span class="sc-item"><kbd>L</kbd> <span id="scLang">VI / EN</span></span>
+    <span class="sc-item"><kbd>Right-Click</kbd> <span id="scNote">Ghi chú nháp</span></span>
+    <span class="sc-item"><kbd>Esc</kbd> <span id="scEsc">Bỏ chọn / Đóng</span></span>
+  </div>
+
+  <!-- Live Feedback & Filter Status Banner -->
   <section id="statusBanner" class="status-banner status-info">
     <span id="statusBadge" class="status-tag">SẴN SÀNG</span>
-    <span id="statusText">Chọn "Vô tội" hoặc "Tội phạm" cho nghi phạm đã đủ cơ sở suy luận, bấm vào thẻ đã mở để soi vùng manh mối, hoặc dùng nút Gợi ý / Tự động giải.</span>
+    <span id="statusText">Chọn "Vô tội" hoặc "Tội phạm" khi đã đủ cơ sở logic, bấm vào thẻ đã mở / tiêu đề Hàng-Cột-Nghề để soi vùng, hoặc chuột phải thẻ úp để ghi chú nháp.</span>
     <button id="btnClearHighlight" class="btn-mini" hidden>Bỏ đánh dấu</button>
   </section>
 
+  <!-- Two-Column Main Investigation Workspace -->
   <main class="workspace">
-    <!-- Left: Interactive N x N Griductive Board -->
+    <!-- Left Column: Suspect Dossier Grid -->
     <section class="board-panel">
       <div class="board-header">
-        <div>
+        <div class="board-title-block">
           <h2 id="puzzleTitle">Đang tải...</h2>
           <p id="puzzleDesc" class="puzzle-desc"></p>
         </div>
-        <div class="progress-pill">
-          <span id="progressLabel">0 / 0 Đã mở</span>
-          <span id="difficultyBadge" class="diff-badge">Dễ</span>
+        <div class="case-badges">
+          <span id="timerPill" class="stat-pill" title="Thời gian điều tra màn hiện tại">⏱ 00:00</span>
+          <span id="accuracyPill" class="stat-pill stat-pill-good" title="Độ chính xác suy luận của người chơi">100% • 0 sai</span>
+          <span id="difficultyBadge" class="diff-badge">3×3 • Dễ</span>
         </div>
       </div>
 
+      <!-- Animated Case Progress Bar -->
+      <div class="case-progress-wrap">
+        <div class="case-progress-meta">
+          <span id="progressLabel">0 / 0 Đã phá án</span>
+          <span id="progressPct" class="progress-pct">0%</span>
+        </div>
+        <div class="case-progress-track">
+          <div id="progressFill" class="case-progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Case Solved Celebration Banner -->
+      <div id="solvedBanner" class="solved-banner" hidden>
+        <div class="solved-banner-left">
+          <span class="solved-seal">HỒ SƠ ĐÃ KHÉP</span>
+          <div>
+            <strong id="solvedTitle">Phá án hoàn hảo — Không một lần đoán mò!</strong>
+            <p id="solvedStatsLine" class="solved-sub"></p>
+          </div>
+        </div>
+        <button id="btnNextStage" class="btn btn-primary btn-sm">Màn tiếp theo →</button>
+      </div>
+
+      <!-- Interactive Coordinate Grid -->
       <div id="boardWrapper" class="board-wrapper"></div>
 
-      <div class="legend-bar">
-        <span><i class="dot dot-innocent"></i> <span id="legInno">Vô tội (¬C<sub>i</sub>)</span></span>
-        <span><i class="dot dot-criminal"></i> <span id="legCrim">Tội phạm (C<sub>i</sub>)</span></span>
-        <span><i class="dot dot-hl-primary"></i> <span id="legHl1">Vùng manh mối / Ô gợi ý</span></span>
-        <span><i class="dot dot-hl-secondary"></i> <span id="legHl2">Vùng đối chiếu / Thẻ hỗ trợ</span></span>
+      <!-- Legend & Smart Interaction Tips -->
+      <div class="board-footer">
+        <div class="legend-bar">
+          <span><i class="dot dot-innocent"></i> <span id="legInno">Vô tội (¬C<sub>i</sub>)</span></span>
+          <span><i class="dot dot-criminal"></i> <span id="legCrim">Tội phạm (C<sub>i</sub>)</span></span>
+          <span><i class="dot dot-hl-primary"></i> <span id="legHl1">Vùng manh mối / Ô mục tiêu</span></span>
+          <span><i class="dot dot-hl-secondary"></i> <span id="legHl2">Vùng đối chiếu / Thẻ hỗ trợ</span></span>
+          <span><i class="dot dot-note"></i> <span id="legNote">Ghi chú nháp</span></span>
+        </div>
+        <p id="lblBoardTip" class="board-tip">
+          💡 Bấm chữ cái Cột, số Hàng hoặc nhãn Nghề nghiệp để đếm nhanh • Chuột phải (hoặc nút ✎) trên thẻ úp để nháp • Bấm ✓ trên lời khai để làm mờ.
+        </p>
       </div>
     </section>
 
-    <!-- Right: Solver Config, KB_t Telemetry, Uniqueness, and Deduction Trace -->
+    <!-- Right Column: Solver Config, Live A/B Benchmark, Telemetry & Interactive Trace -->
     <aside class="inspector-panel">
+      <!-- 1. CNF & DPLL Configuration -->
       <div class="panel-card">
-        <h3 id="hdrConfig">Cấu hình Mã hóa CNF &amp; Bộ giải DPLL</h3>
+        <div class="card-title-row">
+          <h3 id="hdrConfig">Cấu hình Mã hóa CNF &amp; Bộ giải DPLL</h3>
+          <button id="btnQuickCompare" class="btn-mini btn-mini-accent" title="So sánh trực tiếp các chiến lược DPLL trên màn hiện tại">⚡ So sánh A/B</button>
+        </div>
         <div class="settings-grid">
           <label>
             <span id="lblEncMode">Mã hóa lực lượng CNF</span>
@@ -101,6 +231,16 @@
         </div>
       </div>
 
+      <!-- 2. Live A/B Solver Comparison Card (Package 3) -->
+      <div id="compareBox" class="panel-card compare-card" hidden>
+        <div class="card-title-row">
+          <h3 id="hdrCompare">Đối chiếu Chiến lược DPLL Trực tiếp</h3>
+          <button id="btnCloseCompare" class="btn-mini">Ẩn</button>
+        </div>
+        <div id="compareContent" class="compare-content"></div>
+      </div>
+
+      <!-- 3. Public Knowledge Base (KB_t) & DPLL Telemetry -->
       <div class="panel-card">
         <div class="card-title-row">
           <h3 id="hdrStats">Kho Tri Thức Công Khai (KB<sub>t</sub>) &amp; DPLL</h3>
@@ -142,6 +282,7 @@
         </div>
       </div>
 
+      <!-- 4. Uniqueness Verification Box -->
       <div id="uniquenessBox" class="panel-card uniqueness-card" hidden>
         <div class="card-title-row">
           <h3 id="hdrUniq">Kiểm tra Tính Duy nhất Nghiệm</h3>
@@ -150,9 +291,13 @@
         <div id="uniquenessContent"></div>
       </div>
 
+      <!-- 5. Interactive Deduction & Move History -->
       <div class="panel-card trace-card">
         <div class="card-title-row">
-          <h3 id="hdrTrace">Lịch sử Suy diễn &amp; Nước đi</h3>
+          <div>
+            <h3 id="hdrTrace">Lịch sử Suy diễn &amp; Nước đi</h3>
+            <p id="lblTraceSub" class="trace-sub-hint">Bấm vào một bước để tô sáng lại bằng chứng trên bàn cờ</p>
+          </div>
           <span id="traceCountBadge" class="count-pill">0 bước</span>
         </div>
         <div id="traceList" class="trace-list">
@@ -171,7 +316,7 @@
           <p id="cnfModalSubtitle" class="modal-subtitle"></p>
         </div>
         <div class="modal-header-actions">
-          <button id="btnDownloadCNF" class="btn btn-outline btn-sm">Tải file .cnf</button>
+          <button id="btnDownloadCNF" class="btn btn-ghost btn-sm">Tải file .cnf</button>
           <button id="btnCloseCNFModal" class="btn btn-danger btn-sm">Đóng</button>
         </div>
       </div>
@@ -192,6 +337,7 @@
     </div>
   </div>
 
+  <script src="/static/audio.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

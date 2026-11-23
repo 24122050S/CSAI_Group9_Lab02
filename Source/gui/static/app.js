@@ -1,16 +1,78 @@
-/* Bilingual (Vietnamese default + English toggle) Frontend Controller for Griductive Solver */
+/* ==========================================================================
+   Griductive Solver — Complete Bilingual Detective Dossier Controller
+   Packages 1, 2 & 3: Light/Dark Theme, Illustrated Portraits, Pencil Notes,
+   Dimmed Clues, Quick Row/Col/Job Counts, Click-to-Replay Trace & Live A/B Chart
+   ========================================================================== */
 
-let currentLang = "vi"; // Default to Vietnamese for effortless gameplay!
+let currentLang = "vi";
+let currentTheme = localStorage.getItem("griductive_theme") || "light";
 let catalogItems = [];
 let currentPayload = null;
-let activeHighlight = null;
+let activeHighlight = null; // { owner, primary: Set, secondary: Set, hintTarget, axisKey, jobKey, traceStep }
 let autoSolveTimer = null;
 let lastPuzzleId = null;
 let previouslyRevealed = new Set();
 let latestCNFData = null;
+let latestCompareData = null;
+let latestUniquenessData = null;
+let isActionPending = false;
+let isDefaultWelcomeBanner = true;
+
+// Package 2: Player scratchpad state (reset per stage/restart)
+const pencilNotes = new Map(); // cell_id -> "innocent" | "criminal" | "unsure"
+const dimmedClues = new Set(); // cell_id of revealed clues marked done
+
+// Package 1: Live investigation timer & player accuracy tracking
+let caseStartMs = Date.now();
+let elapsedFrozenSec = null;
+let timerTickHandle = null;
+let manualCorrectMoves = 0;
+let manualMistakeMoves = 0;
 
 const el = (id) => document.getElementById(id);
 
+const THEME_ICONS = {
+  moon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17.2 12.4A7.5 7.5 0 0 1 7.6 2.8a7.5 7.5 0 1 0 9.6 9.6Z"/></svg>',
+  sun: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="10" cy="10" r="4"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4"/></svg>',
+  volOn: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="9 4.5 5 8 2.5 8 2.5 12 5 12 9 15.5 9 4.5"/><path d="M12.5 7.2a4 4 0 0 1 0 5.6"/><path d="M15.2 4.8a7.4 7.4 0 0 1 0 10.4"/></svg>',
+  volLow: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="9 4.5 5 8 2.5 8 2.5 12 5 12 9 15.5 9 4.5"/><path d="M12.5 7.2a4 4 0 0 1 0 5.6"/></svg>',
+  volMute: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="9 4.5 5 8 2.5 8 2.5 12 5 12 9 15.5 9 4.5"/><line x1="17" y1="7.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="7.5" x2="17" y2="12.5"/></svg>',
+};
+
+function playGameSfx(kind) {
+  if (window.DetectiveAudio) {
+    window.DetectiveAudio.playSfx(kind);
+  }
+}
+
+function renderAudioControlUI() {
+  const aud = window.DetectiveAudio;
+  const btn = el("btnAudioToggle");
+  const iconWrap = el("audioIconWrap");
+  const slider = el("volSlider");
+  const pctLbl = el("lblVolPct");
+  if (!aud || !btn || !iconWrap || !slider || !pctLbl) return;
+
+  const isOn = aud.enabled && aud.volume > 0.001;
+  const pct = isOn ? Math.round(aud.volume * 100) : 0;
+  slider.value = String(pct);
+  pctLbl.textContent = `${pct}%`;
+
+  btn.classList.toggle("is-playing", isOn);
+  btn.classList.toggle("is-muted", !isOn);
+  if (!isOn) {
+    iconWrap.innerHTML = THEME_ICONS.volMute;
+  } else if (pct < 45) {
+    iconWrap.innerHTML = THEME_ICONS.volLow;
+  } else {
+    iconWrap.innerHTML = THEME_ICONS.volOn;
+  }
+  btn.title = isVi()
+    ? (isOn ? "Đang bật nhạc nền Jazz Noir — Bấm để Tắt (Phím M)" : "Đang tắt âm thanh — Bấm để Bật (Phím M)")
+    : (isOn ? "Jazz Noir BGM On — Click to Mute (Key M)" : "Audio Muted — Click to Unmute (Key M)");
+}
+
+// Mini profession icons for job badges
 const PROFESSION_SVGS = {
   cook: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 9.18 0A4 4 0 0 1 18 13.87V21H6Z"/><line x1="6" y1="17" x2="18" y2="17"/></svg>',
   guard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
@@ -20,6 +82,18 @@ const PROFESSION_SVGS = {
   painter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.43-.18-.83-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2a5.55 5.55 0 0 0 5.56-5.55C21.97 6.01 17.46 2 12 2z"/></svg>',
   clerk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
   default: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>',
+};
+
+// Package 1: Illustrated Suspect Dossier Portraits per Profession
+const PORTRAIT_SVGS = {
+  cook: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 13.5a3.5 3.5 0 0 1 1.2-6.7 4.5 4.5 0 0 1 7.6 0A3.5 3.5 0 0 1 21 13.5V16H11v-2.5Z"/><circle cx="16" cy="20" r="4"/><path d="M8.5 31c1.3-4.2 4.2-6.5 7.5-6.5s6.2 2.3 7.5 6.5"/><circle cx="28" cy="11" r="3" opacity=".45"/></svg>',
+  guard: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13l8-3.5L26 13l-2 2.5H12L10 13Z"/><line x1="9.5" y1="15.5" x2="26.5" y2="15.5"/><circle cx="18" cy="20" r="4"/><path d="M9.5 31c1.6-4.2 4.6-6.5 8.5-6.5s6.9 2.3 8.5 6.5"/><path d="M28 19v4c0 2.5-2.5 4-2.5 4s-2.5-1.5-2.5-4v-4l2.5-1 2.5 1Z"/></svg>',
+  detective: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 14h21"/><path d="M11 14l2-5.5h10L25 14"/><circle cx="18" cy="19.5" r="4"/><path d="M9 31l3.5-6.5h11L27 31"/><circle cx="27" cy="21" r="3"/><line x1="29.2" y1="23.2" x2="32" y2="26"/></svg>',
+  astronaut: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="16.5" r="7.5"/><rect x="13" y="13.5" width="10" height="5.5" rx="2.5"/><path d="M8.5 31c1.5-4.4 5-6.8 9.5-6.8s8 2.4 9.5 6.8"/><path d="M29 8l.8 1.7L31.5 10l-1.7.8L29 12.5l-.8-1.7L26.5 10l1.7-.3L29 8Z"/></svg>',
+  farmer: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5h23"/><path d="M11.5 14.5c.8-3.6 3.1-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="18" cy="19.5" r="4"/><path d="M9.5 31c1.5-4.2 4.5-6.5 8.5-6.5s7 2.3 8.5 6.5"/></svg>',
+  painter: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 14c0-3.2 3.8-5.5 8.5-4.8 3.2.5 5.5 2.4 5 4.8H10.5Z"/><circle cx="17.5" cy="19.5" r="4"/><path d="M9 31c1.5-4.2 4.5-6.5 8.5-6.5s7 2.3 8.5 6.5"/><line x1="27" y1="26" x2="31" y2="17"/></svg>',
+  clerk: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="15.5" r="5"/><circle cx="16" cy="15.5" r="1.4"/><circle cx="20" cy="15.5" r="1.4"/><path d="M9.5 31c1.5-4.8 4.6-7.5 8.5-7.5s7 2.7 8.5 7.5"/><path d="M18 23.5l-1.5 4.5 1.5 2 1.5-2-1.5-4.5Z"/></svg>',
+  default: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="15" r="5"/><path d="M9 31c1.6-4.8 4.8-7.5 9-7.5s7.4 2.7 9 7.5"/></svg>',
 };
 
 const JOB_VI = {
@@ -98,6 +172,39 @@ function getProfessionIcon(job) {
   return PROFESSION_SVGS[key] || PROFESSION_SVGS.default;
 }
 
+function getPortraitSvg(job) {
+  const key = (job || "").trim().toLowerCase();
+  return PORTRAIT_SVGS[key] || PORTRAIT_SVGS.default;
+}
+
+const FEMALE_SUSPECT_NAMES = new Set([
+  "bea", "clara", "eliza", "hannah", "ivy", "mara",
+  "priya", "quilla", "sophia", "uma", "wendy", "yara",
+  "alice", "ANNA", "diana", "eva", "fiona", "grace", "iris", "julia", "kate", "lily", "nina", "olivia", "rose", "sara", "zoe",
+].map((s) => s.toLowerCase()));
+
+const SUPPORTED_PORTRAIT_JOBS = new Set([
+  "cook", "guard", "detective", "clerk", "astronaut", "painter", "farmer",
+]);
+
+function isFemaleSuspect(name) {
+  const clean = (name || "").trim().toLowerCase();
+  if (FEMALE_SUSPECT_NAMES.has(clean)) return true;
+  if (clean.endsWith("a") || clean.endsWith("y") || clean.endsWith("ie")) {
+    return clean !== "roy" && clean !== "noah" && clean !== "jonas";
+  }
+  return false;
+}
+
+function getPortraitImageUrl(name, job) {
+  const jobKey = (job || "").trim().toLowerCase();
+  if (!SUPPORTED_PORTRAIT_JOBS.has(jobKey)) {
+    return "/static/assets/avatars/citizen_default.webp";
+  }
+  const suffix = isFemaleSuspect(name) ? "f" : "m";
+  return `/static/assets/avatars/${jobKey}_${suffix}.webp`;
+}
+
 function formatProfession(job) {
   const raw = (job || "Citizen").trim();
   if (!isVi()) return raw;
@@ -126,45 +233,285 @@ function formatStatusWord(st) {
   return "CHƯA MỞ";
 }
 
+/* ==========================================================================
+   Theme & Timer Management
+   ========================================================================== */
+function applyTheme(theme) {
+  currentTheme = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", currentTheme);
+  localStorage.setItem("griductive_theme", currentTheme);
+  if (window.DetectiveAudio) {
+    window.DetectiveAudio.setThemeMood(currentTheme);
+  }
+  updateThemeButtonLabel();
+}
+
+function updateThemeButtonLabel() {
+  const vi = isVi();
+  const isDark = currentTheme === "dark";
+  el("themeIconWrap").innerHTML = isDark ? THEME_ICONS.sun : THEME_ICONS.moon;
+  el("txtTheme").textContent = isDark
+    ? vi ? "Sáng" : "Light"
+    : vi ? "Tối" : "Dark";
+}
+
+function resetCaseSessionTracker() {
+  pencilNotes.clear();
+  dimmedClues.clear();
+  manualCorrectMoves = 0;
+  manualMistakeMoves = 0;
+  caseStartMs = Date.now();
+  elapsedFrozenSec = null;
+  updateScratchpadButton();
+  renderTimerAndAccuracy();
+}
+
+function formatClock(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function getElapsedSeconds() {
+  if (elapsedFrozenSec !== null) return elapsedFrozenSec;
+  return Math.max(0, Math.floor((Date.now() - caseStartMs) / 1000));
+}
+
+function renderTimerAndAccuracy() {
+  const vi = isVi();
+  const sec = getElapsedSeconds();
+  el("timerPill").textContent = `⏱ ${formatClock(sec)}`;
+
+  const totalAttempts = manualCorrectMoves + manualMistakeMoves;
+  const pct = totalAttempts === 0
+    ? 100
+    : Math.round((manualCorrectMoves / totalAttempts) * 100);
+  const accEl = el("accuracyPill");
+  accEl.textContent = vi
+    ? `${pct}% • ${manualMistakeMoves} lỗi`
+    : `${pct}% • ${manualMistakeMoves} err`;
+  accEl.className = manualMistakeMoves === 0
+    ? "stat-pill stat-pill-good"
+    : "stat-pill stat-pill-warn";
+}
+
+function startCaseClock() {
+  if (timerTickHandle) clearInterval(timerTickHandle);
+  timerTickHandle = setInterval(() => {
+    if (currentPayload && currentPayload.state && currentPayload.state.is_solved) {
+      if (elapsedFrozenSec === null) {
+        elapsedFrozenSec = Math.max(0, Math.floor((Date.now() - caseStartMs) / 1000));
+      }
+    }
+    renderTimerAndAccuracy();
+  }, 1000);
+}
+
+/* ==========================================================================
+   Scratchpad Notes & Dimmed Clues (Package 2)
+   ========================================================================== */
+function updateScratchpadButton() {
+  const hasAny = pencilNotes.size > 0 || dimmedClues.size > 0;
+  el("btnClearNotes").hidden = !hasAny;
+}
+
+function cyclePencilNote(cellId) {
+  const cur = pencilNotes.get(cellId) || null;
+  const order = [null, "innocent", "criminal", "unsure"];
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  if (next === null) pencilNotes.delete(cellId);
+  else pencilNotes.set(cellId, next);
+  updateScratchpadButton();
+  if (currentPayload) renderBoard(currentPayload.state, new Set());
+}
+
+function toggleClueDimmed(cellId) {
+  if (dimmedClues.has(cellId)) dimmedClues.delete(cellId);
+  else dimmedClues.add(cellId);
+  updateScratchpadButton();
+  if (currentPayload) renderBoard(currentPayload.state, new Set());
+}
+
+function clearAllScratchpad() {
+  pencilNotes.clear();
+  dimmedClues.clear();
+  updateScratchpadButton();
+  if (currentPayload) renderBoard(currentPayload.state, new Set());
+  setBanner(
+    "info",
+    isVi() ? "ĐÃ XÓA NHÁP" : "NOTES CLEARED",
+    isVi()
+      ? "Đã xóa toàn bộ ghi chú nháp và khôi phục trạng thái sáng của các lời khai."
+      : "Cleared all suspect pencil notes and restored dimmed clues."
+  );
+}
+
+/* ==========================================================================
+   Quick-Count Row / Column / Profession Filter (Package 2)
+   ========================================================================== */
+function summarizeCellGroup(cells) {
+  let inno = 0;
+  let crim = 0;
+  let unk = 0;
+  for (const c of cells) {
+    if (!c.is_revealed) unk++;
+    else if (c.status === "CRIMINAL") crim++;
+    else inno++;
+  }
+  return { inno, crim, unk, total: cells.length };
+}
+
+function toggleAxisQuickFilter(kind, indexVal) {
+  if (!currentPayload) return;
+  const vi = isVi();
+  const axisKey = `${kind}:${indexVal}`;
+  if (activeHighlight && activeHighlight.axisKey === axisKey) {
+    clearHighlightState();
+    return;
+  }
+
+  const colLetter = String.fromCharCode(65 + indexVal);
+  const cells = currentPayload.state.cells.filter((c) =>
+    kind === "row"
+      ? c.row === indexVal
+      : c.col_letter === colLetter || c.col === colLetter || c.cell_id.charAt(0) === colLetter
+  );
+  const ids = cells.map((c) => c.cell_id);
+  const counts = summarizeCellGroup(cells);
+  const label = kind === "row"
+    ? (vi ? `Hàng ${indexVal}` : `Row ${indexVal}`)
+    : (vi ? `Cột ${colLetter}` : `Column ${colLetter}`);
+
+  activeHighlight = {
+    owner: null,
+    primary: new Set(ids),
+    secondary: new Set(),
+    hintTarget: null,
+    axisKey,
+    jobKey: null,
+    traceStep: null,
+  };
+  renderBoard(currentPayload.state, new Set());
+  setBanner(
+    "info",
+    vi ? `ĐẾM NHANH ${label.toUpperCase()}` : `${label.toUpperCase()} SUMMARY`,
+    vi
+      ? `${label} (${counts.total} ô): ${counts.crim} Tội phạm • ${counts.inno} Vô tội • ${counts.unk} Chưa mở.`
+      : `${label} (${counts.total} cells): ${counts.crim} Criminal • ${counts.inno} Innocent • ${counts.unk} Unrevealed.`,
+    true
+  );
+}
+
+function toggleProfessionQuickFilter(rawJob) {
+  if (!currentPayload) return;
+  const vi = isVi();
+  const normJob = (rawJob || "Citizen").trim().toLowerCase();
+  if (activeHighlight && activeHighlight.jobKey === normJob) {
+    clearHighlightState();
+    return;
+  }
+
+  const cells = currentPayload.state.cells.filter(
+    (c) => (c.profession || "Citizen").trim().toLowerCase() === normJob
+  );
+  const ids = cells.map((c) => c.cell_id);
+  const counts = summarizeCellGroup(cells);
+  const jobDisp = formatProfession(rawJob);
+
+  activeHighlight = {
+    owner: null,
+    primary: new Set(ids),
+    secondary: new Set(),
+    hintTarget: null,
+    axisKey: null,
+    jobKey: normJob,
+    traceStep: null,
+  };
+  renderBoard(currentPayload.state, new Set());
+  setBanner(
+    "info",
+    vi ? `NGHỀ: ${jobDisp.toUpperCase()}` : `ROLE: ${jobDisp.toUpperCase()}`,
+    vi
+      ? `Nhóm ${jobDisp} (${counts.total} người — ${ids.join(", ")}): ${counts.crim} Tội phạm • ${counts.inno} Vô tội • ${counts.unk} Chưa mở.`
+      : `${jobDisp} group (${counts.total} suspects — ${ids.join(", ")}): ${counts.crim} Criminal • ${counts.inno} Innocent • ${counts.unk} Unrevealed.`,
+    true
+  );
+}
+
+/* ==========================================================================
+   Translations
+   ========================================================================== */
 function applyStaticTranslations() {
   const vi = isVi();
-  el("btnLangToggle").textContent = vi ? "🇻🇳 Tiếng Việt" : "🇬🇧 English";
+  document.documentElement.lang = vi ? "vi" : "en";
+  el("langViPill").classList.toggle("active", vi);
+  el("langEnPill").classList.toggle("active", !vi);
+  updateThemeButtonLabel();
+
   el("lblSubtitle").textContent = vi
-    ? "Trò chơi Suy luận Logic Mệnh đề — Không Đoán Mò (CNF & DPLL SAT)"
-    : "No-Guess Propositional Logic, CNF & Custom DPLL SAT Lab";
-  el("lblStage").textContent = vi ? "Màn chơi" : "Stage";
+    ? "Hồ sơ Thám tử Suy luận Logic Mệnh đề — Không Đoán Mò (CNF & Custom DPLL SAT)"
+    : "Detective Dossier Propositional Logic — No-Guess CNF & Custom DPLL SAT Lab";
+  el("lblStage").textContent = vi ? "Hồ sơ vụ án" : "Case File";
   el("txtUploadJson").textContent = vi ? "Tải JSON" : "Load JSON";
-  el("btnRestart").textContent = vi ? "Chơi lại" : "Restart";
-  el("btnHint").textContent = vi ? "Gợi ý" : "Hint";
-  el("btnStep").textContent = vi ? "Giải 1 bước" : "Step";
-  if (autoSolveTimer === null) {
-    el("btnAutoSolve").textContent = vi ? "Tự động giải" : "Auto Solve";
-  } else {
-    el("btnAutoSolve").textContent = vi ? "Dừng" : "Stop";
-  }
-  el("btnInspectCNF").innerHTML = vi
-    ? "Soi CNF (KB<sub>t</sub>)"
-    : "Inspect KB<sub>t</sub> CNF";
-  el("btnUniqueness").textContent = vi ? "Kiểm tra Duy nhất" : "Check Uniqueness";
+  el("txtShortcuts").textContent = vi ? "Phím tắt" : "Shortcuts";
+
+  el("lblPodPlay").textContent = vi ? "Điều tra" : "Investigate";
+  el("lblPodSolver").textContent = vi ? "Bộ giải DPLL" : "DPLL Solver";
+  el("lblPodLab").textContent = vi ? "Phân tích AI" : "AI Lab";
+
+  el("txtRestart").textContent = vi ? "Chơi lại" : "Restart";
+  el("txtHint").textContent = vi ? "Gợi ý" : "Hint";
+  el("txtClearNotes").textContent = vi ? "Xóa nháp" : "Clear Notes";
+  el("txtStep").textContent = vi ? "Giải 1 bước" : "Step";
+  el("txtAutoSolve").textContent = autoSolveTimer === null
+    ? (vi ? "Tự động giải" : "Auto Solve")
+    : (vi ? "Dừng" : "Stop");
+  el("txtInspectCNF").innerHTML = vi ? "Soi CNF (KB<sub>t</sub>)" : "Inspect KB<sub>t</sub> CNF";
+  el("txtCompareDPLL").textContent = vi ? "So sánh DPLL" : "Compare DPLL";
+  el("txtUniqueness").textContent = vi ? "Kiểm tra Duy nhất" : "Check Uniqueness";
   el("btnClearHighlight").textContent = vi ? "Bỏ đánh dấu" : "Clear Highlight";
 
-  // Speed select options
+  // Shortcut strip
+  el("scStep").textContent = vi ? "Giải 1 bước" : "Single Step";
+  el("scHint").textContent = vi ? "Gợi ý MUS" : "MUS Hint";
+  el("scRestart").textContent = vi ? "Chơi lại" : "Restart";
+  el("scCnf").textContent = vi ? "Soi CNF" : "Inspect CNF";
+  el("scBench").textContent = vi ? "So sánh DPLL" : "Compare DPLL";
+  if (el("scMute")) el("scMute").textContent = vi ? "Bật / Tắt nhạc" : "Mute / Unmute";
+  el("scTheme").textContent = vi ? "Sáng / Tối" : "Light / Dark";
+  renderAudioControlUI();
+  el("scLang").textContent = vi ? "VI / EN" : "VI / EN";
+  el("scNote").textContent = vi ? "Ghi chú nháp" : "Pencil Note";
+  el("scEsc").textContent = vi ? "Bỏ chọn / Đóng" : "Clear / Close";
+
+  // Speed select
   const sp = el("speedSelect").options;
   sp[0].textContent = vi ? "Vừa (0.65s)" : "Normal (0.65s)";
   sp[1].textContent = vi ? "Chậm / Demo (1.1s)" : "Demo (1.1s)";
   sp[2].textContent = vi ? "Nhanh (0.22s)" : "Fast (0.22s)";
   sp[3].textContent = vi ? "Tức thì" : "Instant";
 
-  // Legend
+  // Legend & footer tip
   el("legInno").innerHTML = vi ? "Vô tội (¬C<sub>i</sub>)" : "Innocent (¬C<sub>i</sub>)";
   el("legCrim").innerHTML = vi ? "Tội phạm (C<sub>i</sub>)" : "Criminal (C<sub>i</sub>)";
-  el("legHl1").textContent = vi ? "Vùng manh mối / Ô gợi ý" : "Clue Region / Hint Target";
-  el("legHl2").textContent = vi ? "Vùng đối chiếu / Thẻ hỗ trợ" : "Compared Region / Supporting Clue";
+  el("legHl1").textContent = vi ? "Vùng manh mối / Ô mục tiêu" : "Clue Region / Target";
+  el("legHl2").textContent = vi ? "Vùng đối chiếu / Thẻ hỗ trợ" : "Compared / Supporting Clue";
+  el("legNote").textContent = vi ? "Ghi chú nháp" : "Pencil Note";
+  el("lblBoardTip").textContent = vi
+    ? "💡 Bấm chữ cái Cột, số Hàng hoặc nhãn Nghề nghiệp để đếm nhanh • Chuột phải (hoặc nút ✎) trên thẻ úp để nháp • Bấm ✓ trên lời khai để làm mờ."
+    : "💡 Click Column letters, Row numbers, or Profession chips for quick counts • Right-click (or ✎) facedown cards for notes • Click ✓ to dim used clues.";
 
-  // Right inspector labels
+  // Solved banner
+  el("solvedTitle").textContent = vi
+    ? "Phá án hoàn hảo — Không một lần đoán mò!"
+    : "Case Closed — Every Suspect Proved Without Guessing!";
+  el("btnNextStage").textContent = vi ? "Màn tiếp theo →" : "Next Case →";
+
+  // Right inspector
   el("hdrConfig").textContent = vi
     ? "Cấu hình Mã hóa CNF & Bộ giải DPLL"
     : "CNF Encoder & DPLL Configuration";
+  el("btnQuickCompare").textContent = vi ? "⚡ So sánh A/B" : "⚡ A/B Compare";
   el("lblEncMode").textContent = vi ? "Mã hóa lực lượng CNF" : "Cardinality CNF";
   el("selEncoding").options[0].textContent = vi
     ? "Tổ hợp trực tiếp (0 biến phụ)"
@@ -185,6 +532,11 @@ function applyStaticTranslations() {
   el("lblPrune").textContent = vi
     ? "Cắt tỉa theo mô hình mẫu (Witness)"
     : "Witness-Guided Pruning";
+
+  el("hdrCompare").textContent = vi
+    ? "Đối chiếu Chiến lược DPLL Trực tiếp"
+    : "Live DPLL Strategy Benchmark";
+  el("btnCloseCompare").textContent = vi ? "Ẩn" : "Hide";
 
   el("hdrStats").innerHTML = vi
     ? "Kho Tri Thức Công Khai (KB<sub>t</sub>) &amp; DPLL"
@@ -207,6 +559,9 @@ function applyStaticTranslations() {
   el("hdrTrace").textContent = vi
     ? "Lịch sử Suy diễn & Nước đi"
     : "Deduction & Move History";
+  el("lblTraceSub").textContent = vi
+    ? "Bấm vào một bước để tô sáng lại bằng chứng trên bàn cờ"
+    : "Click any step to highlight its proof context on the board";
 
   el("cnfModalTitle").innerHTML = vi
     ? "Soi Trực Tiếp Công Thức CNF Của Kho Tri Thức (KB<sub>t</sub>)"
@@ -222,6 +577,19 @@ function applyStaticTranslations() {
   el("tabBtnDimacs").textContent = vi ? "Chuẩn DIMACS .cnf" : "Standard DIMACS .cnf";
 
   populateCatalogSelect();
+  renderTimerAndAccuracy();
+  if (latestCompareData && !el("compareBox").hidden) {
+    renderCompareChart(latestCompareData);
+  }
+  if (latestUniquenessData && !el("uniquenessBox").hidden) {
+    renderUniquenessResult(latestUniquenessData);
+  }
+  if (isDefaultWelcomeBanner) {
+    el("statusBadge").textContent = vi ? "SẴN SÀNG" : "READY";
+    el("statusText").textContent = vi
+      ? 'Chọn "Vô tội" hoặc "Tội phạm" khi đã đủ cơ sở logic, bấm vào thẻ đã mở / tiêu đề Hàng-Cột-Nghề để soi vùng, hoặc chuột phải thẻ úp để ghi chú nháp.'
+      : 'Call "Innocent" or "Criminal" once logically proved, click revealed cards or Row/Column/Role headers for quick counts, or right-click facedown cards for notes.';
+  }
   if (currentPayload) updateUI(currentPayload, true);
 }
 
@@ -241,6 +609,7 @@ function populateCatalogSelect() {
 }
 
 function setBanner(kind, badge, message, showClear = false) {
+  isDefaultWelcomeBanner = false;
   const banner = el("statusBanner");
   banner.className = `status-banner status-${kind}`;
   el("statusBadge").textContent = badge;
@@ -251,7 +620,10 @@ function setBanner(kind, badge, message, showClear = false) {
 function clearHighlightState() {
   activeHighlight = null;
   el("btnClearHighlight").hidden = true;
-  if (currentPayload) renderBoard(currentPayload.state, new Set());
+  if (currentPayload) {
+    renderBoard(currentPayload.state, new Set());
+    renderTraces(currentPayload.telemetry.traces);
+  }
 }
 
 async function apiFetch(url, method = "GET", body = null) {
@@ -268,26 +640,39 @@ async function apiFetch(url, method = "GET", body = null) {
   return data;
 }
 
+/* ==========================================================================
+   Board & Suspect Dossier Card Rendering
+   ========================================================================== */
 function renderBoard(state, newlyFlippedSet = new Set()) {
   const wrapper = el("boardWrapper");
   const n = state.grid_size;
   wrapper.className = `board-wrapper board-size-${n}`;
-  wrapper.style.gridTemplateColumns = `28px repeat(${n}, minmax(130px, 1fr))`;
+  wrapper.style.gridTemplateColumns = `30px repeat(${n}, minmax(134px, 1fr))`;
   wrapper.innerHTML = "";
 
   const corner = document.createElement("div");
   wrapper.appendChild(corner);
   for (let c = 0; c < n; c++) {
     const colHdr = document.createElement("div");
-    colHdr.className = "coord-col-header";
+    const isAxisSel = activeHighlight && activeHighlight.axisKey === `col:${c}`;
+    colHdr.className = `coord-col-header${isAxisSel ? " axis-active" : ""}`;
     colHdr.textContent = String.fromCharCode(65 + c);
+    colHdr.title = isVi()
+      ? `Bấm để đếm nhanh Cột ${String.fromCharCode(65 + c)}`
+      : `Click to summarize Column ${String.fromCharCode(65 + c)}`;
+    colHdr.addEventListener("click", () => toggleAxisQuickFilter("col", c));
     wrapper.appendChild(colHdr);
   }
 
   for (let r = 1; r <= n; r++) {
     const rowHdr = document.createElement("div");
-    rowHdr.className = "coord-row-header";
+    const isAxisSel = activeHighlight && activeHighlight.axisKey === `row:${r}`;
+    rowHdr.className = `coord-row-header${isAxisSel ? " axis-active" : ""}`;
     rowHdr.textContent = String(r);
+    rowHdr.title = isVi()
+      ? `Bấm để đếm nhanh Hàng ${r}`
+      : `Click to summarize Row ${r}`;
+    rowHdr.addEventListener("click", () => toggleAxisQuickFilter("row", r));
     wrapper.appendChild(rowHdr);
 
     const rowCells = state.cells.filter((cell) => cell.row === r);
@@ -303,7 +688,16 @@ function getClueDisplayText(clueObj) {
   return clueObj.text || "";
 }
 
+function getNoteLabel(noteVal) {
+  const vi = isVi();
+  if (noteVal === "innocent") return vi ? "? Vô tội" : "? Inno";
+  if (noteVal === "criminal") return vi ? "? Tội phạm" : "? Crim";
+  if (noteVal === "unsure") return vi ? "? Phân vân" : "? Maybe";
+  return "✎";
+}
+
 function buildCardElement(cell, animateFlip = false) {
+  const vi = isVi();
   const card = document.createElement("div");
   card.id = `card-${cell.cell_id}`;
   const classes = ["suspect-card"];
@@ -320,11 +714,12 @@ function buildCardElement(cell, animateFlip = false) {
   if (activeHighlight) {
     if (activeHighlight.owner === cell.cell_id) classes.push("hl-owner");
     if (activeHighlight.hintTarget === cell.cell_id) classes.push("hl-hint-target");
-    else if (activeHighlight.primary.has(cell.cell_id)) classes.push("hl-primary");
-    else if (activeHighlight.secondary.has(cell.cell_id)) classes.push("hl-secondary");
+    else if (activeHighlight.primary && activeHighlight.primary.has(cell.cell_id)) classes.push("hl-primary");
+    else if (activeHighlight.secondary && activeHighlight.secondary.has(cell.cell_id)) classes.push("hl-secondary");
   }
   card.className = classes.join(" ");
 
+  // Top row
   const top = document.createElement("div");
   top.className = "card-top";
 
@@ -332,42 +727,100 @@ function buildCardElement(cell, animateFlip = false) {
   coordChip.className = "coord-chip";
   coordChip.textContent = cell.cell_id;
 
-  const pill = document.createElement("span");
   if (cell.is_revealed) {
-    pill.className =
-      cell.status === "CRIMINAL"
-        ? "status-pill pill-criminal"
-        : "status-pill pill-innocent";
-    pill.textContent = formatStatusWord(cell.status);
+    const stamp = document.createElement("span");
+    const isCrim = cell.status === "CRIMINAL";
+    stamp.className = `stamp-badge ${isCrim ? "stamp-criminal" : "stamp-innocent"}`;
+    stamp.textContent = `${isCrim ? "✕ " : "✓ "}${formatStatusWord(cell.status)}`;
+    top.append(coordChip, stamp);
   } else {
-    pill.className = "status-pill pill-unknown";
-    pill.textContent = formatStatusWord("UNKNOWN");
-  }
-  top.append(coordChip, pill);
+    const rightWrap = document.createElement("div");
+    rightWrap.className = "card-top-right";
 
+    const curNote = pencilNotes.get(cell.cell_id) || null;
+    const noteBtn = document.createElement("button");
+    noteBtn.type = "button";
+    noteBtn.className = `note-btn${curNote ? ` note-${curNote}` : ""}`;
+    noteBtn.textContent = getNoteLabel(curNote);
+    noteBtn.title = vi
+      ? "Ghi chú nháp (Bấm hoặc Chuột phải để đổi: ? Vô tội → ? Tội phạm → ? Phân vân)"
+      : "Scratchpad note (Click or Right-click to cycle)";
+    noteBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      cyclePencilNote(cell.cell_id);
+    });
+
+    rightWrap.appendChild(noteBtn);
+    top.append(coordChip, rightWrap);
+
+    card.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      cyclePencilNote(cell.cell_id);
+    });
+  }
+
+  // Portrait Identity
   const ident = document.createElement("div");
   ident.className = "card-identity";
 
-  const avatar = document.createElement("div");
-  avatar.className = "avatar-circle";
-  avatar.textContent = cell.name.charAt(0).toUpperCase();
+  const rawJob = cell.profession || "Citizen";
+  const normJob = rawJob.trim().toLowerCase();
+
+  const portrait = document.createElement("div");
+  portrait.className = "portrait-avatar";
+  const imgEl = document.createElement("img");
+  imgEl.className = "portrait-img";
+  imgEl.src = getPortraitImageUrl(cell.name, rawJob);
+  imgEl.alt = `${cell.name} (${formatProfession(rawJob)})`;
+  imgEl.loading = "eager";
+  imgEl.addEventListener("error", () => {
+    portrait.innerHTML = getPortraitSvg(rawJob);
+  });
+  portrait.appendChild(imgEl);
 
   const nameDiv = document.createElement("div");
   nameDiv.className = "char-name";
   nameDiv.textContent = cell.name;
 
-  const jobDiv = document.createElement("div");
-  jobDiv.className = "job-badge";
-  const rawJob = cell.profession || "Citizen";
+  const jobDiv = document.createElement("button");
+  jobDiv.type = "button";
+  const isJobActive = activeHighlight && activeHighlight.jobKey === normJob;
+  jobDiv.className = `job-badge${isJobActive ? " job-active" : ""}`;
+  jobDiv.title = vi
+    ? `Bấm để lọc toàn bộ ${formatProfession(rawJob)} trên bàn cờ`
+    : `Click to highlight all ${rawJob}s on the board`;
   jobDiv.innerHTML = `${getProfessionIcon(rawJob)}<span>${formatProfession(rawJob)}</span>`;
+  jobDiv.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    toggleProfessionQuickFilter(rawJob);
+  });
 
-  ident.append(avatar, nameDiv, jobDiv);
+  ident.append(portrait, nameDiv, jobDiv);
   card.append(top, ident);
 
+  // Bottom: Clue Box (with Dim toggle) OR Verdict Call Buttons
   if (cell.is_revealed) {
+    const isDimmed = dimmedClues.has(cell.cell_id);
     const clueBox = document.createElement("div");
-    clueBox.className = "clue-box";
-    clueBox.textContent = getClueDisplayText(cell.clue);
+    clueBox.className = `clue-box${isDimmed ? " clue-dimmed" : ""}`;
+
+    const txtSpan = document.createElement("span");
+    txtSpan.className = "clue-text";
+    txtSpan.textContent = getClueDisplayText(cell.clue);
+
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.className = "clue-done-btn";
+    doneBtn.textContent = "✓";
+    doneBtn.title = vi
+      ? "Đánh dấu đã khai thác xong manh mối này (làm mờ / khôi phục)"
+      : "Mark clue as used (dim / restore)";
+    doneBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      toggleClueDimmed(cell.cell_id);
+    });
+
+    clueBox.append(txtSpan, doneBtn);
     card.appendChild(clueBox);
     card.addEventListener("click", () => toggleClueHighlight(cell.cell_id));
   } else {
@@ -376,7 +829,7 @@ function buildCardElement(cell, animateFlip = false) {
 
     const btnInno = document.createElement("button");
     btnInno.className = "btn-verdict btn-call-innocent";
-    btnInno.textContent = isVi() ? "Vô tội" : "Innocent";
+    btnInno.textContent = vi ? "Vô tội" : "Innocent";
     btnInno.addEventListener("click", (ev) => {
       ev.stopPropagation();
       submitVerdict(cell.cell_id, "INNOCENT");
@@ -384,7 +837,7 @@ function buildCardElement(cell, animateFlip = false) {
 
     const btnCrim = document.createElement("button");
     btnCrim.className = "btn-verdict btn-call-criminal";
-    btnCrim.textContent = isVi() ? "Tội phạm" : "Criminal";
+    btnCrim.textContent = vi ? "Tội phạm" : "Criminal";
     btnCrim.addEventListener("click", (ev) => {
       ev.stopPropagation();
       submitVerdict(cell.cell_id, "CRIMINAL");
@@ -397,9 +850,13 @@ function buildCardElement(cell, animateFlip = false) {
   return card;
 }
 
+/* ==========================================================================
+   Main UI State Sync
+   ========================================================================== */
 function updateUI(payload, resetFlipHistory = false) {
   currentPayload = payload;
   const st = payload.state;
+  const vi = isVi();
 
   const currentRev = new Set(
     st.cells.filter((c) => c.is_revealed).map((c) => c.cell_id)
@@ -410,17 +867,40 @@ function updateUI(payload, resetFlipHistory = false) {
     lastPuzzleId = st.puzzle_id;
   } else {
     for (const cid of currentRev) {
-      if (!previouslyRevealed.has(cid)) newlyFlipped.add(cid);
+      if (!previouslyRevealed.has(cid)) {
+        newlyFlipped.add(cid);
+        pencilNotes.delete(cid);
+      }
     }
   }
   previouslyRevealed = currentRev;
+  updateScratchpadButton();
 
   el("puzzleTitle").textContent = formatPuzzleTitle(st.puzzle_id, st.title);
   el("puzzleDesc").textContent = formatPuzzleDesc(st.puzzle_id, payload.description);
-  el("progressLabel").textContent = isVi()
-    ? `${st.revealed_count} / ${st.total_cells} Đã mở`
+
+  const pct = st.total_cells > 0 ? Math.round((st.revealed_count / st.total_cells) * 100) : 0;
+  el("progressLabel").textContent = vi
+    ? `${st.revealed_count} / ${st.total_cells} Đã phá án`
     : `${st.revealed_count} / ${st.total_cells} Proved`;
+  el("progressPct").textContent = `${pct}%`;
+  el("progressFill").style.width = `${pct}%`;
   el("difficultyBadge").textContent = `${st.grid_size}×${st.grid_size} • ${formatDifficulty(payload.difficulty)}`;
+
+  // Solved celebration card
+  if (st.is_solved) {
+    if (elapsedFrozenSec === null) {
+      elapsedFrozenSec = Math.max(0, Math.floor((Date.now() - caseStartMs) / 1000));
+    }
+    el("solvedBanner").hidden = false;
+    el("solvedStatsLine").textContent = vi
+      ? `Thời gian: ${formatClock(elapsedFrozenSec)} • ${payload.telemetry.traces.length} bước suy diễn • ${payload.telemetry.total_sat_calls} lần gọi SAT (${payload.telemetry.stats.runtime_ms.toFixed(2)} ms).`
+      : `Time: ${formatClock(elapsedFrozenSec)} • ${payload.telemetry.traces.length} deduction steps • ${payload.telemetry.total_sat_calls} SAT calls (${payload.telemetry.stats.runtime_ms.toFixed(2)} ms).`;
+    el("solvedBanner").querySelector(".solved-seal").textContent = vi ? "HỒ SƠ ĐÃ KHÉP" : "CASE CLOSED";
+  } else {
+    el("solvedBanner").hidden = true;
+  }
+  renderTimerAndAccuracy();
 
   el("selEncoding").value = payload.solver_settings.encoding_mode;
   el("selHeuristic").value = payload.solver_settings.heuristic;
@@ -442,6 +922,59 @@ function updateUI(payload, resetFlipHistory = false) {
   renderTraces(payload.telemetry.traces);
 }
 
+/* ==========================================================================
+   Package 3: Interactive Click-to-Replay Deduction Trace
+   ========================================================================== */
+function replayTraceHighlight(tr) {
+  if (!currentPayload) return;
+  const vi = isVi();
+  if (activeHighlight && activeHighlight.traceStep === tr.step_number) {
+    clearHighlightState();
+    return;
+  }
+
+  // Map clue_id -> owner_cell from current public state
+  const cellByClueId = {};
+  for (const c of currentPayload.state.cells) {
+    if (c.is_revealed && c.clue && c.clue.clue_id) {
+      cellByClueId[c.clue.clue_id] = c.cell_id;
+    }
+  }
+  const supportCells = new Set();
+  for (const cidKey of tr.active_clue_ids || []) {
+    if (cellByClueId[cidKey] && cellByClueId[cidKey] !== tr.chosen_cell) {
+      supportCells.add(cellByClueId[cidKey]);
+    } else if (cidKey.startsWith("clue_")) {
+      const guessCell = cidKey.replace("clue_", "");
+      if (guessCell !== tr.chosen_cell) supportCells.add(guessCell);
+    }
+  }
+
+  activeHighlight = {
+    owner: tr.chosen_cell || null,
+    primary: tr.chosen_cell ? new Set([tr.chosen_cell]) : new Set(),
+    secondary: supportCells,
+    hintTarget: tr.chosen_cell || null,
+    axisKey: null,
+    jobKey: null,
+    traceStep: tr.step_number,
+  };
+
+  renderBoard(currentPayload.state, new Set());
+  renderTraces(currentPayload.telemetry.traces);
+
+  if (tr.chosen_cell) {
+    setBanner(
+      "info",
+      vi ? `XEM BƯỚC #${tr.step_number}` : `REPLAY STEP #${tr.step_number}`,
+      vi
+        ? `Bước #${tr.step_number}: Chứng minh ${tr.chosen_character.replace("[Manual]", "[Tự chọn]")} (${tr.chosen_cell}) = ${formatStatusWord(tr.verdict)} từ ${supportCells.size} thẻ manh mối đang mở (${tr.sat_queries_count} truy vấn SAT).`
+        : `Step #${tr.step_number}: Proved ${tr.chosen_character} (${tr.chosen_cell}) = ${tr.verdict} from ${supportCells.size} active clue card(s) (${tr.sat_queries_count} SAT queries).`,
+      true
+    );
+  }
+}
+
 function renderTraces(traces) {
   const list = el("traceList");
   const vi = isVi();
@@ -456,7 +989,6 @@ function renderTraces(traces) {
     return;
   }
 
-  // Build map cell_id -> localized clue text from current state if available
   const clueViByCell = {};
   if (currentPayload && currentPayload.state) {
     for (const c of currentPayload.state.cells) {
@@ -470,7 +1002,8 @@ function renderTraces(traces) {
   for (let i = traces.length - 1; i >= 0; i--) {
     const tr = traces[i];
     const div = document.createElement("div");
-    div.className = "trace-item";
+    const isSelected = activeHighlight && activeHighlight.traceStep === tr.step_number;
+    div.className = `trace-item${isSelected ? " active-trace" : ""}`;
 
     let verdictBadge = "";
     if (tr.chosen_cell && tr.verdict) {
@@ -521,10 +1054,136 @@ function renderTraces(traces) {
         </table>
       </details>
     `;
+
+    div.addEventListener("click", (ev) => {
+      if (ev.target.closest("details")) return;
+      replayTraceHighlight(tr);
+    });
     list.appendChild(div);
   }
 }
 
+/* ==========================================================================
+   Package 3: Live A/B Solver Comparison Widget
+   ========================================================================== */
+async function runCompareDPLL() {
+  stopAutoSolve();
+  const vi = isVi();
+  const box = el("compareBox");
+  const content = el("compareContent");
+  box.hidden = false;
+  content.innerHTML = `<p class="empty-trace">${vi ? "Đang chạy đối chiếu 3 cấu hình DPLL độc lập trên màn này..." : "Running isolated 3-way DPLL benchmark on this stage..."}</p>`;
+
+  try {
+    const data = await apiFetch("/api/compare", "POST");
+    latestCompareData = data.comparison;
+    renderCompareChart(latestCompareData);
+    setBanner(
+      "info",
+      vi ? "SO SÁNH DPLL" : "DPLL BENCHMARK",
+      vi
+        ? `Đã hoàn tất đối chiếu Fixed Order vs. Jeroslow-Wang vs. Witness Pruning trên màn ${formatPuzzleTitle(latestCompareData.puzzle_id, latestCompareData.title)}!`
+        : `Completed live DPLL comparison on ${latestCompareData.title}!`
+    );
+  } catch (err) {
+    content.innerHTML = `<div class="uniq-warn">${err.message}</div>`;
+  }
+}
+
+function renderCompareChart(cmp) {
+  const vi = isVi();
+  const content = el("compareContent");
+  const runs = cmp.runs || [];
+  if (!runs.length) return;
+
+  const fixed = runs.find((r) => r.id === "fixed_order") || runs[0];
+  const jw = runs.find((r) => r.id === "jeroslow_wang") || runs[1] || runs[0];
+  const pruned = runs.find((r) => r.id === "jw_pruned") || runs[2] || runs[0];
+
+  function pctSaved(baseVal, newVal) {
+    if (baseVal <= 0 || newVal >= baseVal) return "";
+    const pct = Math.round(((baseVal - newVal) / baseVal) * 100);
+    return pct > 0 ? `−${pct}%` : "";
+  }
+
+  function buildMetricBlock(titleVi, titleEn, key, suffix = "", savingText = "") {
+    const maxVal = Math.max(1, ...runs.map((r) => Number(r[key]) || 0));
+    const rows = runs
+      .map((r) => {
+        const val = Number(r[key]) || 0;
+        const widthPct = val === 0 ? 2 : Math.max(5, Math.round((val / maxVal) * 100));
+        const fillCls =
+          r.id === "fixed_order"
+            ? "cmp-fill-fixed"
+            : r.id === "jeroslow_wang"
+            ? "cmp-fill-jw"
+            : "cmp-fill-pruned";
+        const lbl = vi ? r.label_vi : r.label_en;
+        return `
+          <div class="cmp-row">
+            <span class="cmp-lbl" title="${lbl}">${lbl}</span>
+            <div class="cmp-track"><div class="cmp-fill ${fillCls}" style="width:${widthPct}%"></div></div>
+            <span class="cmp-val">${val}${suffix}</span>
+          </div>`;
+      })
+      .join("");
+
+    return `
+      <div class="cmp-section-title">
+        <span>${vi ? titleVi : titleEn}</span>
+        ${savingText ? `<span class="cmp-saving-pill">${savingText}</span>` : ""}
+      </div>
+      <div class="cmp-bar-group">${rows}</div>`;
+  }
+
+  const btSave = pctSaved(fixed.backtracks, jw.backtracks);
+  const satSave = pctSaved(fixed.sat_calls, pruned.sat_calls);
+  const decSave = pctSaved(fixed.decisions, pruned.decisions);
+
+  const encCmp = cmp.kb_encoding_compare;
+  const encHtml = encCmp
+    ? `<div class="cmp-enc-foot">
+        <strong>${vi ? `So sánh mã hóa CNF tại KB_${encCmp.step_number}` : `CNF Encoding Size at KB_${encCmp.step_number}`}:</strong><br/>
+        • ${vi ? "Tổ hợp trực tiếp" : "Combinatorial"}: <b>${encCmp.combinatorial.clauses}</b> ${vi ? "mệnh đề" : "clauses"}, <b>${encCmp.combinatorial.aux_vars}</b> ${vi ? "biến phụ" : "aux vars"}<br/>
+        • ${vi ? "Bộ đếm tuần tự Sinz" : "Sinz Sequential"}: <b>${encCmp.sequential.clauses}</b> ${vi ? "mệnh đề" : "clauses"}, <b>${encCmp.sequential.aux_vars}</b> ${vi ? "biến phụ" : "aux vars"}
+      </div>`
+    : "";
+
+  content.innerHTML =
+    buildMetricBlock(
+      "Số lần Quay lui DPLL (Backtracks)",
+      "DPLL Backtracks",
+      "backtracks",
+      "",
+      btSave ? (vi ? `JW giảm ${btSave}` : `JW ${btSave}`) : ""
+    ) +
+    buildMetricBlock(
+      "Tổng lần gọi SAT (SAT Calls)",
+      "Total SAT Calls",
+      "sat_calls",
+      "",
+      satSave ? (vi ? `Witness giảm ${satSave}` : `Pruned ${satSave}`) : ""
+    ) +
+    buildMetricBlock(
+      "Số lần Phân nhánh (Decisions)",
+      "Branching Decisions",
+      "decisions",
+      "",
+      decSave ? (vi ? `Giảm ${decSave}` : `${decSave}`) : ""
+    ) +
+    buildMetricBlock(
+      "Thời gian giải toàn màn (ms)",
+      "Full Solve Runtime (ms)",
+      "runtime_ms",
+      "ms",
+      ""
+    ) +
+    encHtml;
+}
+
+/* ==========================================================================
+   Live CNF Modal & Gameplay Actions
+   ========================================================================== */
 async function openCNFModal() {
   stopAutoSolve();
   const vi = isVi();
@@ -622,12 +1281,24 @@ function downloadCurrentCNF() {
 }
 
 async function submitVerdict(cellId, verdict) {
+  if (isActionPending) return;
   stopAutoSolve();
+  isActionPending = true;
   const vi = isVi();
   try {
     const data = await apiFetch("/api/verdict", "POST", { cell_id: cellId, verdict });
     const sub = data.submission;
     activeHighlight = null;
+
+    if (sub.status_code === "ACCEPTED") {
+      manualCorrectMoves++;
+      playGameSfx(data.state.is_solved ? "solve" : "accept");
+    } else if (sub.status_code === "NOT_PROVABLE" || sub.status_code === "CONTRADICTED") {
+      manualMistakeMoves++;
+      playGameSfx("reject");
+    } else {
+      playGameSfx("reject");
+    }
     updateUI(data);
 
     if (sub.status_code === "ACCEPTED") {
@@ -668,12 +1339,23 @@ async function submitVerdict(cellId, verdict) {
           : sub.message
       );
       shakeCard(cellId);
+    } else if (sub.status_code === "INCONSISTENT_KB") {
+      setBanner(
+        "contradicted",
+        "INCONSISTENT",
+        vi
+          ? `MÂU THUẪN KHO TRI THỨC (UNSAT): Các manh mối đang mở trên bàn cờ tự xung đột logic với nhau nên không tồn tại nghiệm hợp lệ!`
+          : sub.message
+      );
+      shakeCard(cellId);
     } else {
       setBanner("not-provable", sub.status_code, sub.message);
       shakeCard(cellId);
     }
   } catch (err) {
     setBanner("contradicted", "ERROR", err.message);
+  } finally {
+    isActionPending = false;
   }
 }
 
@@ -687,7 +1369,7 @@ function shakeCard(cellId) {
 
 async function toggleClueHighlight(cellId) {
   const vi = isVi();
-  if (activeHighlight && activeHighlight.owner === cellId && !activeHighlight.hintTarget) {
+  if (activeHighlight && activeHighlight.owner === cellId && !activeHighlight.hintTarget && !activeHighlight.traceStep) {
     clearHighlightState();
     setBanner("info", vi ? "SẴN SÀNG" : "READY", vi ? "Đã tắt đánh dấu vùng manh mối." : "Clue highlight cleared.");
     return;
@@ -700,10 +1382,15 @@ async function toggleClueHighlight(cellId) {
       primary: new Set(hl.primary || []),
       secondary: new Set(hl.secondary || []),
       hintTarget: null,
+      axisKey: null,
+      jobKey: null,
+      traceStep: null,
     };
     renderBoard(currentPayload.state, new Set());
+    renderTraces(currentPayload.telemetry.traces);
     const totalHl = activeHighlight.primary.size + activeHighlight.secondary.size;
-    const clueTxt = vi && hl.text_vi ? hl.text_vi : hl.text;
+    const rawClueTxt = vi && hl.text_vi ? hl.text_vi : hl.text;
+    const clueTxt = rawClueTxt || (vi ? "(Không có manh mối thêm)" : "(No additional clue)");
     setBanner(
       "info",
       vi ? `MANH MỐI ${cellId}` : `CLUE ${cellId}`,
@@ -738,14 +1425,18 @@ async function requestHint() {
       primary: new Set(h.relevant_clue_cells || []),
       secondary: new Set(h.supporting_verdict_cells || []),
       hintTarget: h.target_cell,
+      axisKey: null,
+      jobKey: null,
+      traceStep: null,
     };
+    playGameSfx("hint");
     renderBoard(currentPayload.state, new Set());
 
     let msg = h.message;
     if (vi) {
       const srcCells = (h.relevant_clue_cells || []).join(", ");
       msg = srcCells
-        ? `Gợi ý: Bạn có thể suy luận chắc chắn thân phận của ${h.target_name} (${h.target_cell}) tiếp theo dựa vào manh mối ở ô ${srcCells}!`
+        ? `Gợi ý MUS: Bạn có thể suy luận chắc chắn thân phận của ${h.target_name} (${h.target_cell}) tiếp theo dựa vào manh mối tối tiểu ở ô ${srcCells}!`
         : `Gợi ý: Ô ${h.target_name} (${h.target_cell}) đã đủ dữ kiện để chứng minh tiếp theo!`;
     }
     setBanner("hint", vi ? "GỢI Ý" : "HINT", msg, true);
@@ -755,17 +1446,33 @@ async function requestHint() {
 }
 
 async function runSingleStep() {
+  if (isActionPending) return false;
+  isActionPending = true;
   const vi = isVi();
   try {
+    if (currentPayload && currentPayload.state && currentPayload.state.is_solved) {
+      setBanner(
+        "accepted",
+        "SOLVED",
+        vi
+          ? "Hồ sơ vụ án này đã được giải hoàn tất!"
+          : "This case file is already completely solved!"
+      );
+      return false;
+    }
     const data = await apiFetch("/api/step", "POST");
     const tr = data.step_trace;
 
     if (tr.chosen_cell) {
+      playGameSfx(tr.terminal_state === "SOLVED" ? "solve" : "accept");
       activeHighlight = {
         owner: tr.chosen_cell,
         primary: new Set([tr.chosen_cell]),
         secondary: new Set(),
         hintTarget: null,
+        axisKey: null,
+        jobKey: null,
+        traceStep: null,
       };
       updateUI(data);
       if (tr.terminal_state === "SOLVED") {
@@ -808,6 +1515,8 @@ async function runSingleStep() {
     stopAutoSolve();
     setBanner("contradicted", "ERROR", err.message);
     return false;
+  } finally {
+    isActionPending = false;
   }
 }
 
@@ -817,7 +1526,7 @@ function stopAutoSolve() {
     autoSolveTimer = null;
   }
   const btn = el("btnAutoSolve");
-  btn.textContent = isVi() ? "Tự động giải" : "Auto Solve";
+  el("txtAutoSolve").textContent = isVi() ? "Tự động giải" : "Auto Solve";
   btn.className = "btn btn-accent";
 }
 
@@ -860,7 +1569,7 @@ async function toggleAutoSolve() {
   }
 
   const btn = el("btnAutoSolve");
-  btn.textContent = vi ? "Dừng" : "Stop";
+  el("txtAutoSolve").textContent = vi ? "Dừng" : "Stop";
   btn.className = "btn btn-danger";
 
   async function tick() {
@@ -879,29 +1588,32 @@ async function toggleAutoSolve() {
   autoSolveTimer = setTimeout(tick, 40);
 }
 
+function renderUniquenessResult(u) {
+  const vi = isVi();
+  const content = el("uniquenessContent");
+  if (!u || !content) return;
+  if (!u.is_consistent) {
+    content.innerHTML = vi
+      ? `<div class="uniq-warn"><strong>MÂU THUẪN (UNSAT):</strong> Tập toàn bộ manh mối không có nghiệm hợp lệ nào (${u.num_clauses} mệnh đề, ${u.sat_calls} lần gọi SAT).</div>`
+      : `<div class="uniq-warn"><strong>INCONSISTENT (UNSAT):</strong> The complete clue set has 0 valid assignments (${u.num_clauses} clauses, ${u.sat_calls} SAT call).</div>`;
+  } else if (u.is_unique) {
+    content.innerHTML = vi
+      ? `<div class="uniq-ok"><strong>NGHIỆM DUY NHẤT HỢP LỆ:</strong> Có duy nhất 1 cách phân bổ Tội phạm/Vô tội thỏa mãn toàn bộ ${u.num_primary_vars} nhân vật (${u.num_aux_vars} biến phụ, ${u.num_clauses} mệnh đề, ${u.sat_calls} lần gọi SAT, ${u.stats.runtime_ms.toFixed(2)} ms).</div>`
+      : `<div class="uniq-ok"><strong>UNIQUE SOLUTION VERIFIED:</strong> Exactly 1 valid Criminal/Innocent assignment exists across all ${u.num_primary_vars} characters (${u.num_aux_vars} aux vars, ${u.num_clauses} clauses, ${u.sat_calls} SAT calls, ${u.stats.runtime_ms.toFixed(2)} ms).</div>`;
+  } else {
+    content.innerHTML = vi
+      ? `<div class="uniq-warn"><strong>ĐA NGHIỆM (MƠ HỒ):</strong> Tồn tại nhiều hơn 1 nghiệm thỏa mãn toàn bộ manh mối. Các ô có thể đổi trạng thái: <code>${u.differing_cells.join(", ")}</code>.</div>`
+      : `<div class="uniq-warn"><strong>AMBIGUOUS (MULTIPLE SOLUTIONS):</strong> Multiple assignments satisfy all clues. Differing cells: <code>${u.differing_cells.join(", ")}</code>.</div>`;
+  }
+}
+
 async function checkUniqueness() {
   stopAutoSolve();
-  const vi = isVi();
   try {
     const data = await apiFetch("/api/uniqueness", "POST");
-    const u = data.uniqueness;
-    const box = el("uniquenessBox");
-    const content = el("uniquenessContent");
-    box.hidden = false;
-
-    if (!u.is_consistent) {
-      content.innerHTML = vi
-        ? `<div class="uniq-warn"><strong>MÂU THUẪN (UNSAT):</strong> Tập toàn bộ manh mối không có nghiệm hợp lệ nào (${u.num_clauses} mệnh đề, ${u.sat_calls} lần gọi SAT).</div>`
-        : `<div class="uniq-warn"><strong>INCONSISTENT (UNSAT):</strong> The complete clue set has 0 valid assignments (${u.num_clauses} clauses, ${u.sat_calls} SAT call).</div>`;
-    } else if (u.is_unique) {
-      content.innerHTML = vi
-        ? `<div class="uniq-ok"><strong>NGHIỆM DUY NHẤT HỢP LỆ:</strong> Có duy nhất 1 cách phân bổ Tội phạm/Vô tội thỏa mãn toàn bộ ${u.num_primary_vars} nhân vật (${u.num_aux_vars} biến phụ, ${u.num_clauses} mệnh đề, ${u.sat_calls} lần gọi SAT, ${u.stats.runtime_ms.toFixed(2)} ms).</div>`
-        : `<div class="uniq-ok"><strong>UNIQUE SOLUTION VERIFIED:</strong> Exactly 1 valid Criminal/Innocent assignment exists across all ${u.num_primary_vars} characters (${u.num_aux_vars} aux vars, ${u.num_clauses} clauses, ${u.sat_calls} SAT calls, ${u.stats.runtime_ms.toFixed(2)} ms).</div>`;
-    } else {
-      content.innerHTML = vi
-        ? `<div class="uniq-warn"><strong>ĐA NGHIỆM (MƠ HỒ):</strong> Tồn tại nhiều hơn 1 nghiệm thỏa mãn toàn bộ manh mối. Các ô có thể đổi trạng thái: <code>${u.differing_cells.join(", ")}</code>.</div>`
-        : `<div class="uniq-warn"><strong>AMBIGUOUS (MULTIPLE SOLUTIONS):</strong> Multiple assignments satisfy all clues. Differing cells: <code>${u.differing_cells.join(", ")}</code>.</div>`;
-    }
+    latestUniquenessData = data.uniqueness;
+    el("uniquenessBox").hidden = false;
+    renderUniquenessResult(latestUniquenessData);
   } catch (err) {
     setBanner("contradicted", "ERROR", err.message);
   }
@@ -928,6 +1640,42 @@ async function updateSettings() {
   }
 }
 
+async function restartStage() {
+  stopAutoSolve();
+  activeHighlight = null;
+  el("uniquenessBox").hidden = true;
+  resetCaseSessionTracker();
+  const data = await apiFetch("/api/restart", "POST");
+  updateUI(data, true);
+  setBanner(
+    "info",
+    isVi() ? "CHƠI LẠI" : "RESTARTED",
+    isVi() ? "Đã đặt lại bàn cờ về các thẻ mở ban đầu." : "Board reset to initial opening cards."
+  );
+}
+
+async function loadStageById(pid) {
+  stopAutoSolve();
+  activeHighlight = null;
+  el("uniquenessBox").hidden = true;
+  el("compareBox").hidden = true;
+  latestCompareData = null;
+  resetCaseSessionTracker();
+  const data = await apiFetch("/api/load", "POST", { puzzle_id: pid });
+  el("puzzleSelect").value = pid;
+  updateUI(data, true);
+  setBanner(
+    "info",
+    isVi() ? "ĐÃ TẢI MÀN" : "LOADED",
+    isVi()
+      ? `Đã mở hồ sơ: ${formatPuzzleTitle(data.state.puzzle_id, data.state.title)}`
+      : `Loaded stage: ${data.state.title}`
+  );
+}
+
+/* ==========================================================================
+   Modal Tabs & Keyboard Shortcuts
+   ========================================================================== */
 function setupModalTabs() {
   const btns = document.querySelectorAll(".tab-btn");
   btns.forEach((btn) => {
@@ -952,8 +1700,93 @@ function setupModalTabs() {
   el("btnDownloadCNF").addEventListener("click", downloadCurrentCNF);
 }
 
+function setupKeyboardShortcuts() {
+  window.addEventListener("keydown", (ev) => {
+    const tag = (ev.target && ev.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.ctrlKey || ev.metaKey || ev.altKey) {
+      if (ev.key === "Escape" && !el("cnfModalBackdrop").hidden) {
+        el("cnfModalBackdrop").hidden = true;
+      }
+      return;
+    }
+
+    if (ev.key === "Escape") {
+      if (!el("cnfModalBackdrop").hidden) {
+        el("cnfModalBackdrop").hidden = true;
+      } else {
+        clearHighlightState();
+      }
+      return;
+    }
+
+    if (!el("cnfModalBackdrop").hidden) return;
+
+    const k = ev.key.toLowerCase();
+    if (ev.code === "Space") {
+      ev.preventDefault();
+      stopAutoSolve();
+      runSingleStep();
+    } else if (k === "h") {
+      requestHint();
+    } else if (k === "r") {
+      restartStage();
+    } else if (k === "c") {
+      openCNFModal();
+    } else if (k === "b") {
+      runCompareDPLL();
+    } else if (k === "m") {
+      if (window.DetectiveAudio) window.DetectiveAudio.toggle();
+    } else if (k === "d") {
+      applyTheme(currentTheme === "dark" ? "light" : "dark");
+    } else if (k === "l") {
+      toggleLanguage();
+    }
+  });
+}
+
+function setupAudioControls() {
+  const aud = window.DetectiveAudio;
+  if (!aud) return;
+  aud.onStateChange = () => renderAudioControlUI();
+  renderAudioControlUI();
+
+  el("btnAudioToggle").addEventListener("click", () => {
+    aud.toggle();
+  });
+
+  el("volSlider").addEventListener("input", (ev) => {
+    const val = parseInt(ev.target.value, 10) / 100;
+    aud.setVolume(val);
+  });
+
+  // Unlock browser AudioContext seamlessly on first user gesture anywhere on page
+  const unlockOnce = () => {
+    aud.unlockAndStartIfEnabled();
+    window.removeEventListener("pointerdown", unlockOnce);
+    window.removeEventListener("keydown", unlockOnce);
+  };
+  window.addEventListener("pointerdown", unlockOnce, { passive: true });
+  window.addEventListener("keydown", unlockOnce, { passive: true });
+}
+
+function toggleLanguage() {
+  currentLang = currentLang === "vi" ? "en" : "vi";
+  applyStaticTranslations();
+  setBanner(
+    "info",
+    isVi() ? "TIẾNG VIỆT" : "ENGLISH",
+    isVi()
+      ? "Đã chuyển giao diện và toàn bộ manh mối sang Tiếng Việt!"
+      : "Switched interface and all card clues to English!"
+  );
+}
+
 async function initApp() {
+  applyTheme(currentTheme);
+  setupAudioControls();
   setupModalTabs();
+  setupKeyboardShortcuts();
+  startCaseClock();
 
   const cat = await apiFetch("/api/puzzles");
   catalogItems = cat.puzzles || [];
@@ -965,33 +1798,23 @@ async function initApp() {
   }
 
   const stateData = await apiFetch("/api/state");
+  resetCaseSessionTracker();
   updateUI(stateData, true);
 
-  el("btnLangToggle").addEventListener("click", () => {
-    currentLang = currentLang === "vi" ? "en" : "vi";
-    applyStaticTranslations();
-    setBanner(
-      "info",
-      isVi() ? "TIẾNG VIỆT" : "ENGLISH",
-      isVi()
-        ? "Đã chuyển giao diện và toàn bộ manh mối sang Tiếng Việt!"
-        : "Switched interface and all card clues to English!"
-    );
+  el("btnLangToggle").addEventListener("click", toggleLanguage);
+  el("btnThemeToggle").addEventListener("click", () => {
+    applyTheme(currentTheme === "dark" ? "light" : "dark");
+  });
+  el("btnShortcutsHelp").addEventListener("click", () => {
+    el("shortcutStrip").hidden = !el("shortcutStrip").hidden;
   });
 
-  select.addEventListener("change", async () => {
-    stopAutoSolve();
-    activeHighlight = null;
-    el("uniquenessBox").hidden = true;
-    const data = await apiFetch("/api/load", "POST", { puzzle_id: select.value });
-    updateUI(data, true);
-    setBanner(
-      "info",
-      isVi() ? "ĐÃ TẢI MÀN" : "LOADED",
-      isVi()
-        ? `Đã mở màn: ${formatPuzzleTitle(data.state.puzzle_id, data.state.title)}`
-        : `Loaded stage: ${data.state.title}`
-    );
+  select.addEventListener("change", () => loadStageById(select.value));
+
+  el("btnNextStage").addEventListener("click", () => {
+    const idx = select.selectedIndex;
+    const nextIdx = (idx + 1) % select.options.length;
+    loadStageById(select.options[nextIdx].value);
   });
 
   el("jsonFileInput").addEventListener("change", async (ev) => {
@@ -1003,6 +1826,9 @@ async function initApp() {
       const parsed = JSON.parse(text);
       activeHighlight = null;
       el("uniquenessBox").hidden = true;
+      el("compareBox").hidden = true;
+      latestCompareData = null;
+      resetCaseSessionTracker();
       const data = await apiFetch("/api/load", "POST", { puzzle_json: parsed });
       updateUI(data, true);
       setBanner(
@@ -1017,22 +1843,17 @@ async function initApp() {
     }
   });
 
-  el("btnRestart").addEventListener("click", async () => {
-    stopAutoSolve();
-    activeHighlight = null;
-    el("uniquenessBox").hidden = true;
-    const data = await apiFetch("/api/restart", "POST");
-    updateUI(data, true);
-    setBanner(
-      "info",
-      isVi() ? "CHƠI LẠI" : "RESTARTED",
-      isVi() ? "Đã đặt lại bàn cờ về các thẻ mở ban đầu." : "Board reset to initial opening cards."
-    );
-  });
-
+  el("btnRestart").addEventListener("click", restartStage);
+  el("btnClearNotes").addEventListener("click", clearAllScratchpad);
   el("btnHint").addEventListener("click", requestHint);
   el("btnInspectCNF").addEventListener("click", openCNFModal);
   el("btnQuickCNF").addEventListener("click", openCNFModal);
+  el("btnCompareDPLL").addEventListener("click", runCompareDPLL);
+  el("btnQuickCompare").addEventListener("click", runCompareDPLL);
+  el("btnCloseCompare").addEventListener("click", () => {
+    el("compareBox").hidden = true;
+  });
+
   el("btnStep").addEventListener("click", () => {
     stopAutoSolve();
     runSingleStep();

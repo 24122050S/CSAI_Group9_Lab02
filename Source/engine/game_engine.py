@@ -83,6 +83,10 @@ class GameEngine:
     def board(self) -> BoardMetadata:
         return self.__puzzle.board
 
+    def set_encoding_mode(self, mode: EncodingMode) -> None:
+        """Update the CNF encoding mode used for subsequent public entailment checks."""
+        self._encoding_mode = mode
+
     def restart(self) -> PublicGameState:
         """Reset the puzzle to its initial opening cards (Section 4.1 Restart control)."""
         self._revealed = set(self.__puzzle.initial_revealed)
@@ -234,6 +238,7 @@ class GameEngine:
                 "owner_cell": cid,
                 "clue_id": None,
                 "text": "",
+                "text_vi": "",
                 "primary": [],
                 "secondary": [],
             }
