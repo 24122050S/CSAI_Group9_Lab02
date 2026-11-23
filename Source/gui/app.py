@@ -465,7 +465,8 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
                 include_opening_verdicts=True,
                 encoding_mode=session.encoding_mode,
             )
-            return jsonify({"ok": True, "uniqueness": uniq.to_dict()})
+            # to_public_dict(): never ship the found model(s) = hidden solution to the browser
+            return jsonify({"ok": True, "uniqueness": uniq.to_public_dict()})
 
     @app.post("/api/compare")
     def compare_solver_configs():
