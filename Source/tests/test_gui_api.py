@@ -120,6 +120,20 @@ class TestGUIWebEndpoints(unittest.TestCase):
         self.assertIn("Clara (C1)", b1_cell["clue"]["text_vi"])
         self.assertNotIn("clara", b1_cell["clue"]["text_vi"])
 
+    def test_uniqueness_endpoint_never_leaks_hidden_solution(self) -> None:
+        # Fresh puzzle: only A1 is face-up, the rest of the solution is still hidden
+        self.client.post("/api/load", json={"puzzle_id": "3x3_01_core_intro"})
+        resp = self.client.post("/api/uniqueness")
+        raw = resp.get_data(as_text=True)
+        uniq = resp.get_json()["uniqueness"]
+
+        self.assertTrue(uniq["is_unique"])
+        self.assertNotIn("primary_solution", uniq)
+        self.assertNotIn("alternate_solution", uniq)
+        # No per-cell CRIMINAL/INNOCENT labels anywhere in the response body
+        self.assertNotIn("CRIMINAL", raw)
+        self.assertNotIn("INNOCENT", raw)
+
 
 if __name__ == "__main__":
     unittest.main()
