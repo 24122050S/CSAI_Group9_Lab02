@@ -8,6 +8,10 @@ build/
 dist/
 *.egg-info/
 
+# Packaged submission archives (built only before Moodle/Canvas upload)
+*.zip
+*.rar
+
 # Testing & type-checking caches
 .pytest_cache/
 .mypy_cache/

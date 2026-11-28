@@ -1,7 +1,6 @@
 /* ==========================================================================
-   Griductive Solver — Complete Bilingual Detective Dossier Controller
-   Packages 1, 2 & 3: Light/Dark Theme, Illustrated Portraits, Pencil Notes,
-   Dimmed Clues, Quick Row/Col/Job Counts, Click-to-Replay Trace & Live A/B Chart
+   Griductive Solver — Interactive Bilingual Dossier UI Controller
+   Themes, Suspect Portraits, Pencil Notes, Quick Filters & DPLL Inspector
    ========================================================================== */
 
 let currentLang = "vi";
@@ -18,11 +17,11 @@ let latestUniquenessData = null;
 let isActionPending = false;
 let isDefaultWelcomeBanner = true;
 
-// Package 2: Player scratchpad state (reset per stage/restart)
+// Player scratchpad state (reset per stage/restart)
 const pencilNotes = new Map(); // cell_id -> "innocent" | "criminal" | "unsure"
 const dimmedClues = new Set(); // cell_id of revealed clues marked done
 
-// Package 1: Live investigation timer & player accuracy tracking
+// Live investigation timer & accuracy tracking
 let caseStartMs = Date.now();
 let elapsedFrozenSec = null;
 let timerTickHandle = null;
@@ -84,7 +83,7 @@ const PROFESSION_SVGS = {
   default: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>',
 };
 
-// Package 1: Illustrated Suspect Dossier Portraits per Profession
+// Illustrated suspect portrait SVGs (fallback if an image fails to load)
 const PORTRAIT_SVGS = {
   cook: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 13.5a3.5 3.5 0 0 1 1.2-6.7 4.5 4.5 0 0 1 7.6 0A3.5 3.5 0 0 1 21 13.5V16H11v-2.5Z"/><circle cx="16" cy="20" r="4"/><path d="M8.5 31c1.3-4.2 4.2-6.5 7.5-6.5s6.2 2.3 7.5 6.5"/><circle cx="28" cy="11" r="3" opacity=".45"/></svg>',
   guard: '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13l8-3.5L26 13l-2 2.5H12L10 13Z"/><line x1="9.5" y1="15.5" x2="26.5" y2="15.5"/><circle cx="18" cy="20" r="4"/><path d="M9.5 31c1.6-4.2 4.6-6.5 8.5-6.5s6.9 2.3 8.5 6.5"/><path d="M28 19v4c0 2.5-2.5 4-2.5 4s-2.5-1.5-2.5-4v-4l2.5-1 2.5 1Z"/></svg>',
@@ -308,7 +307,7 @@ function startCaseClock() {
 }
 
 /* ==========================================================================
-   Scratchpad Notes & Dimmed Clues (Package 2)
+   Scratchpad Notes & Dimmed Clues
    ========================================================================== */
 function updateScratchpadButton() {
   const hasAny = pencilNotes.size > 0 || dimmedClues.size > 0;
@@ -347,7 +346,7 @@ function clearAllScratchpad() {
 }
 
 /* ==========================================================================
-   Quick-Count Row / Column / Profession Filter (Package 2)
+   Quick-Count Row / Column / Profession Filter
    ========================================================================== */
 function summarizeCellGroup(cells) {
   let inno = 0;
@@ -923,7 +922,7 @@ function updateUI(payload, resetFlipHistory = false) {
 }
 
 /* ==========================================================================
-   Package 3: Interactive Click-to-Replay Deduction Trace
+   Interactive Click-to-Replay Deduction Trace
    ========================================================================== */
 function replayTraceHighlight(tr) {
   if (!currentPayload) return;
@@ -1064,7 +1063,7 @@ function renderTraces(traces) {
 }
 
 /* ==========================================================================
-   Package 3: Live A/B Solver Comparison Widget
+   Live A/B Solver Comparison Widget
    ========================================================================== */
 async function runCompareDPLL() {
   stopAutoSolve();
