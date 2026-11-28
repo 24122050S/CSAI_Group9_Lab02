@@ -175,10 +175,11 @@ python main.py --benchmark
 | Lệnh (chạy từ thư mục gốc `CSAI_Group9_Lab02/`) | Tác dụng |
 | :--- | :--- |
 | `python Source/engine/build_dataset.py` | **Sinh lại** 19 file màn chơi trong `Source/puzzles/`. Sẽ ghi đè file cũ, chỉ chạy khi cần |
-| `python Report/build_report_pdf.py` | Tạo lại `Report.pdf` bằng reportlab (không dùng `main.tex`) |
-| `python package_submission.py` | Tạo lại `Report.pdf` rồi nén thành `StudentID1_..._.zip` để nộp |
+| `python Report/build_report_pdf.py` | Tạo `Report.pdf` ở thư mục gốc bằng reportlab (không dùng `main.tex`) |
 
-> ⚠️ Máy hiện **chưa có** `reportlab`, cần `pip install reportlab` cho 2 lệnh cuối. Mã số sinh viên, họ tên và link video lấy từ biến `TEAM_MEMBERS` và `DEMO_VIDEO_DRIVE_URL` (dòng 36–38) trong `Report/build_report_pdf.py`, nên **phải sửa file đó**, sửa `main.tex` không có tác dụng.
+> `Report.pdf`, file `.zip` nộp bài và `package_submission.py` đã được **xóa khỏi repo** (`.gitignore` bỏ qua `*.zip`/`*.rar`). Chỉ tạo PDF và nén zip ở máy, ngay trước khi nộp.
+>
+> ⚠️ Máy hiện **chưa có** `reportlab`, cần `pip install reportlab` trước khi chạy lệnh tạo PDF. Mã số sinh viên, họ tên và link video lấy từ biến `TEAM_MEMBERS` và `DEMO_VIDEO_DRIVE_URL` (dòng 36–38) trong `Report/build_report_pdf.py`, nên **phải sửa file đó**, sửa `main.tex` không có tác dụng.
 
 ---
 

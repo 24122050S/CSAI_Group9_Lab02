@@ -1,6 +1,6 @@
 # 04 — Ôn tập vấn đáp
 
-> Đề (mục 6): *"Lab instructors have the right to conduct additional oral interviews with random groups."* Giảng viên thường hỏi **từng người** và có thể chỉ vào bất kỳ đoạn code nào. File này bổ sung cho `Report/viva_defense_guide_vi.md` (10 câu cơ bản). **Đọc file đó trước**, rồi đọc file này.
+> Đề (mục 6): *"Lab instructors have the right to conduct additional oral interviews with random groups."* Giảng viên thường hỏi **từng người** và có thể chỉ vào bất kỳ đoạn code nào. Đọc file này sau khi đã đọc [03_kien_truc_va_ham.md](03_kien_truc_va_ham.md).
 
 ---
 
@@ -191,7 +191,7 @@ Mỗi người nên tự luyện **giải thích to thành tiếng** trong 1 ph�
 ## 8. Checklist trước khi nộp
 
 - [ ] Điền `TEAM_MEMBERS` (MSSV, họ tên, nhiệm vụ, **% hoàn thành thật**) và `DEMO_VIDEO_DRIVE_URL` trong `Report/build_report_pdf.py`, cùng bảng tương ứng trong `Report/main.tex` nếu vẫn giữ file `.tex`.
-- [ ] `pip install reportlab`, sau đó `python package_submission.py`. Lệnh này tạo lại `Report.pdf` và file zip `MSSV1_MSSV2_….zip`.
+- [ ] `pip install reportlab`, sau đó `python Report/build_report_pdf.py` để tạo `Report.pdf`. Nén `Report.pdf` + `Source/` thành `MSSV1_MSSV2_….zip` (repo không còn `package_submission.py`, và zip không được commit).
 - [ ] Video 5–10 phút, có thuyết minh hoặc phụ đề, **Google Drive** (không dùng YouTube), mở thử bằng **cửa sổ ẩn danh** để chắc quyền "Anyone with the link".
 - [ ] Zip lớn hơn 20MB thì upload Drive và nộp link.
 - [ ] Mở lại `Report.pdf`: link video đúng, không còn chữ `REPLACE_WITH`, `StudentID_`, `Member 1`.
