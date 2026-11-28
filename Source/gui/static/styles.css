@@ -1402,6 +1402,18 @@ html[data-theme="dark"] .job-badge.job-active {
   margin-bottom: 10px;
 }
 
+.trace-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.btn-mini:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .trace-sub-hint {
   font-size: 0.73rem;
   color: var(--text-soft);

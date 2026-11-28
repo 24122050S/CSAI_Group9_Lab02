@@ -308,7 +308,11 @@
             <h3 id="hdrTrace">Lịch sử Suy diễn &amp; Nước đi</h3>
             <p id="lblTraceSub" class="trace-sub-hint">Bấm vào một bước để tô sáng lại bằng chứng trên bàn cờ</p>
           </div>
-          <span id="traceCountBadge" class="count-pill">0 bước</span>
+          <div class="trace-header-actions">
+            <button id="btnExportTraceJson" type="button" class="btn-mini" disabled title="Tải toàn bộ vết suy diễn (JSON)">JSON</button>
+            <button id="btnExportTraceMd" type="button" class="btn-mini" disabled title="Tải toàn bộ vết suy diễn (Markdown)">MD</button>
+            <span id="traceCountBadge" class="count-pill">0 bước</span>
+          </div>
         </div>
         <div id="traceList" class="trace-list">
           <p class="empty-trace">Chưa có bước suy diễn nào. Hãy tự kết luận một nghi phạm hoặc bấm <strong>Giải 1 bước</strong> / <strong>Tự động giải</strong> để xem truy vấn SAT.</p>
