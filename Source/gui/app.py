@@ -17,7 +17,7 @@ from engine.game_engine import GameEngine
 from engine.puzzle_loader import PuzzleLoader, SecretPuzzleData
 from logic.cnf_encoder import CNFEncoder
 from models.enums import AgentTerminalState, EncodingMode, Status, VerdictStatus
-from solver.dpll import BranchingHeuristic
+from solver.dpll import BranchingHeuristic, SolverTimeoutError
 from solver.stats import SolverStats
 
 
@@ -402,7 +402,10 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
 
             agent = session.make_agent()
             step_num = len(session.traces) + 1
-            trace = agent.step(session.engine, step_index=step_num)
+            try:
+                trace = agent.step(session.engine, step_index=step_num)
+            except SolverTimeoutError as exc:
+                return jsonify({"ok": False, "error": str(exc)}), 408
             if not pub_state.is_solved:
                 session.traces.append(trace)
                 session.cumulative_stats.merge(trace.step_stats)
@@ -472,7 +475,9 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
     def compare_solver_configs():
         """Run isolated A/B solver benchmark on the current stage without mutating active board."""
         try:
-            puzzle = session.current_puzzle
+            with session.lock:
+                puzzle = session.current_puzzle
+                pub_state = session.engine.get_public_state()
             configs = [
                 (
                     "fixed_order",
@@ -527,7 +532,6 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
                 )
 
             # Also compare CNF formula compactness on current public KB_t
-            pub_state = session.engine.get_public_state()
             kb_comb = CNFEncoder(pub_state.board, encoding_mode=EncodingMode.COMBINATORIAL).build_from_public_state(pub_state)
             kb_seq = CNFEncoder(pub_state.board, encoding_mode=EncodingMode.SEQUENTIAL).build_from_public_state(pub_state)
 

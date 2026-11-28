@@ -59,11 +59,22 @@ class PuzzleLoader:
 
     @staticmethod
     def from_dict(data: dict[str, Any]) -> SecretPuzzleData:
+        if not isinstance(data, dict):
+            raise ValueError("Puzzle payload must be a JSON object.")
+        if "grid_size" not in data:
+            raise ValueError("Puzzle payload missing required field `grid_size`.")
+        if "cards" not in data or not isinstance(data["cards"], list):
+            raise ValueError("Puzzle payload missing required list field `cards`.")
+
+        raw_grid = data["grid_size"]
+        if isinstance(raw_grid, bool) or not isinstance(raw_grid, int):
+            raise ValueError(f"Puzzle `grid_size` must be an integer, got {raw_grid!r}.")
+
         puzzle_id = str(data.get("puzzle_id", "custom_puzzle")).strip()
         title = str(data.get("title", puzzle_id)).strip()
         difficulty = str(data.get("difficulty", "Standard")).strip()
         description = str(data.get("description", "")).strip()
-        grid_size = int(data["grid_size"])
+        grid_size = raw_grid
         allow_inconsistent = bool(data.get("allow_inconsistent", False))
 
         raw_cards = data["cards"]
@@ -71,9 +82,18 @@ class PuzzleLoader:
         ground_truth: dict[str, Status] = {}
         raw_clues_by_cell: dict[str, dict[str, Any]] = {}
 
-        for entry in raw_cards:
+        for idx, entry in enumerate(raw_cards):
+            if not isinstance(entry, dict):
+                raise ValueError(f"Puzzle {puzzle_id}: card entry at index {idx} must be an object.")
+            for req_key in ("cell_id", "name", "status"):
+                if req_key not in entry or entry[req_key] is None:
+                    raise ValueError(
+                        f"Puzzle {puzzle_id}: card entry at index {idx} missing required field `{req_key}`."
+                    )
             coord = CellCoord.parse(str(entry["cell_id"]), grid_size=grid_size)
             cid = coord.cell_id
+            if cid in ground_truth:
+                raise ValueError(f"Puzzle {puzzle_id}: duplicate card `cell_id` {cid!r}.")
             name = str(entry["name"]).strip()
             prof = str(entry.get("profession", "")).strip()
             st = Status(str(entry["status"]).strip().upper())
@@ -99,14 +119,33 @@ class PuzzleLoader:
                 )
 
         clues: dict[str, Clue] = {}
+        seen_clue_ids: set[str] = set()
         for cid, raw_clue in raw_clues_by_cell.items():
+            if not isinstance(raw_clue, dict):
+                raise ValueError(f"Puzzle {puzzle_id}: clue on {cid} must be an object.")
             clue = Clue.from_dict(raw_clue, default_owner=cid)
+            if clue.clue_id in seen_clue_ids:
+                raise ValueError(
+                    f"Puzzle {puzzle_id}: duplicate clue_id {clue.clue_id!r} on {cid}."
+                )
+            seen_clue_ids.add(clue.clue_id)
             ClueValidator.validate(clue, board)
             clues[cid] = clue
 
-        init_rev = tuple(
-            board.resolve_cell_id(str(ref)) for ref in data.get("initial_revealed", [])
-        )
+        raw_init = data.get("initial_revealed", [])
+        if not isinstance(raw_init, (list, tuple)):
+            raise ValueError(f"Puzzle {puzzle_id}: `initial_revealed` must be a list of cell IDs.")
+        init_list: list[str] = []
+        seen_init: set[str] = set()
+        for ref in raw_init:
+            resolved_ref = board.resolve_cell_id(str(ref))
+            if resolved_ref in seen_init:
+                raise ValueError(
+                    f"Puzzle {puzzle_id}: duplicate cell {resolved_ref!r} in `initial_revealed`."
+                )
+            seen_init.add(resolved_ref)
+            init_list.append(resolved_ref)
+        init_rev = tuple(init_list)
         if not init_rev:
             raise ValueError(
                 f"Puzzle {puzzle_id}: `initial_revealed` must contain at least one card."
