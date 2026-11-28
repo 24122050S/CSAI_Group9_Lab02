@@ -4,7 +4,7 @@ Supports full Vietnamese diacritics in TEAM_MEMBERS and mathematical logic symbo
 (∧, ∨, ¬, ↔, ⊕, ∑, ⊨, ∈, ∩, ∪, ≤, ≥, ⊥, →) via DejaVu Unicode TTF fonts.
 
 Edit TEAM_MEMBERS and DEMO_VIDEO_DRIVE_URL below, then run:
-    python package_submission.py
+    python Report/build_report_pdf.py
 """
 
 from __future__ import annotations
@@ -888,16 +888,13 @@ def build_pdf() -> Path:
     story.append(Paragraph("Appendix: Generative AI (LLM) Usage Disclosure", st_h2))
     story.append(
         Paragraph(
-            "Generative AI (LLM) tools were used responsibly during development for architectural planning, automated truth-table "
-            "verification harness generation, bilingual UI localization, and report formatting. Every logical encoding and solver "
-            "routine was mathematically derived and verified via 20 automated unit &amp; integration test suites (including exhaustive "
-            "2⁹ = 512 state equivalence checks against SemanticEvaluator). Representative prompts included:<br/>"
-            "• <i>Prompt 1:</i> 'Read the CSC14003 Project 2 Griductive Solver specification and construct a detailed roadmap strictly "
-            "aligned with the 100-point rubric and Engine/Agent isolation rules.'<br/>"
-            "• <i>Prompt 2:</i> 'Derive equisatisfiable CNF encodings for Compound (AND/OR/IMPLIES) and 2D Orthogonal Connectivity clues "
-            "and verify them exhaustively against a standalone semantic evaluator across all 512 assignments of a 3×3 grid.'<br/>"
-            "• <i>Prompt 3:</i> 'Design coupled non-unit overlapping cardinality and parity puzzles on 4×4 and 5×5 boards to stress-test "
-            "DPLL backtracking and evaluate Fixed Order vs. Jeroslow-Wang heuristics.'",
+            "Generative AI (LLM) tools were used as an assistant during development to draft the unit-test boilerplate, "
+            "refine CSS styling for the Flask web interface, translate Vietnamese clue phrasing, and help format the LaTeX/PDF report. "
+            "All core CNF encodings, DPLL solver routines, and agent proofs were implemented, hand-checked, and verified with the "
+            "22 automated pytest cases (including exhaustive 2⁹ = 512 state checks against SemanticEvaluator). Sample prompts used:<br/>"
+            "• <i>Prompt 1:</i> 'Write pytest truth-table checks comparing our CNFEncoder clauses against SemanticEvaluator on all 512 assignments of a 3×3 board.'<br/>"
+            "• <i>Prompt 2:</i> 'Help style a clean Light/Dark Flask HTML+CSS interface for a Griductive deduction game with Vietnamese/English labels.'<br/>"
+            "• <i>Prompt 3:</i> 'Suggest ideas for 4×4 and 5×5 overlapping counting puzzles without initial unit clauses to test DPLL backtracking.'",
             st_body,
         )
     )

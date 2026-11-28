@@ -827,7 +827,7 @@ html[data-theme="dark"] .progress-pct {
 }
 
 /* ==========================================================================
-   5. Suspect Dossier Cards (Package 1 & 2)
+   5. Suspect Dossier Cards
    ========================================================================== */
 .suspect-card {
   position: relative;
@@ -1320,7 +1320,7 @@ html[data-theme="dark"] .job-badge.job-active {
 }
 
 /* ==========================================================================
-   6. Right Inspector Panel & Live A/B Comparison Chart (Package 3)
+   6. Right Inspector Panel & Live A/B Comparison Chart
    ========================================================================== */
 .inspector-panel {
   display: flex;
