@@ -38,7 +38,7 @@ Source/
 ├── gui/                    # Flask + HTML/CSS/JS
 ├── experiments/            # Benchmark + vẽ biểu đồ
 ├── puzzles/                # 19 file JSON (3x3: 6, 4x4: 7, 5x5: 6)
-└── tests/                  # 23 test
+└── tests/                  # 37 test
 ```
 
 ### 0.2. Ba "vùng" dữ liệu và luồng một nước đi
@@ -492,6 +492,7 @@ Sinh đề "không cần đoán". Phía tác giả đề **được** dùng đá
 | `GET /api/state` | Trạng thái hiện tại |
 | `GET /api/cnf` | Dữ liệu cho cửa sổ Soi CNF |
 | `POST /api/load` | Nạp màn theo id hoặc JSON tự tạo |
+| `POST /api/generate` | Sinh màn ngẫu nhiên 3×3/4×4 đạt chuẩn không đoán mò (`grid_size`, `seed`, `include_extensions`), rồi nạp luôn. Chỉ trả public state |
 | `POST /api/restart` | Chơi lại |
 | `POST /api/settings` | Đổi mã hóa, heuristic, PLE, pruning |
 | `POST /api/verdict` | Người chơi kết luận. Nếu ACCEPTED thì ghi trace `[Manual]` |

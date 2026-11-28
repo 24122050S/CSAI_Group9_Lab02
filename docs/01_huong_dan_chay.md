@@ -44,7 +44,8 @@ Giao diện kiểu "Hồ sơ thám tử", mặc định là **tiếng Việt**.
 | Nút | Chức năng |
 | :--- | :--- |
 | **Hồ sơ vụ án** (dropdown) | Chọn 1 trong 19 màn có sẵn (3×3, 4×4, 5×5), tương ứng Load trong đề |
-| **Tải JSON** | Nạp một file màn chơi `.json` tự tạo, tương ứng Load trong đề |
+| **Tải JSON** | Nạp một file màn chơi `.json` tự tạo, tương ứng Load trong đề. Định dạng file xem ở [custom_puzzle_format.md](custom_puzzle_format.md), có file mẫu [sample_custom_3x3.json](sample_custom_3x3.json) |
+| **3×3/4×4** + **Tạo màn mới** | Sinh một màn ngẫu nhiên đạt chuẩn "không đoán mò" (gọi `POST /api/generate`) |
 | Loa + thanh âm lượng | Bật/tắt nhạc nền Jazz-Noir và chỉnh âm lượng (phím `M`) |
 | **Phím tắt** | Hiện dải phím tắt |
 | **Sáng / Tối** | Đổi giao diện "Hồ sơ giấy" / "Phòng thám tử" (phím `D`) |
@@ -89,7 +90,7 @@ Phía trên bàn cờ có đồng hồ, độ chính xác của người chơi (
 - *Cấu hình*: chọn kiểu mã hóa đếm (Tổ hợp trực tiếp / Sinz), chiến lược chọn biến DPLL (cố định / Jeroslow-Wang), bật tắt khử literal thuần (PLE) và cắt tỉa theo mô hình mẫu (witness).
 - *Kho tri thức KB_t*: số biến chính, biến phụ, số mệnh đề, số lần gọi SAT, số lần lan truyền, phân nhánh, quay lui, thời gian. Số liệu cộng dồn theo phiên chơi.
 - Nút *⚡ So sánh A/B*: giống nút So sánh DPLL, kết quả hiện ngay trong bảng.
-- *Lịch sử suy diễn*: mỗi bước có ô được chọn, kết luận, các truy vấn SAT (`KB_t ∧ ¬C_x` → SAT/UNSAT) và clue mới lộ ra. Nước bạn tự đi được ghi kèm nhãn `[Manual]`. **Bấm vào một bước** để tô sáng lại bằng chứng của bước đó trên bàn cờ.
+- *Lịch sử suy diễn*: mỗi bước có ô được chọn, kết luận, các truy vấn SAT (`KB_t ∧ ¬C_x` → SAT/UNSAT) và clue mới lộ ra. Nước bạn tự đi được ghi kèm nhãn `[Manual]`. **Bấm vào một bước** để tô sáng lại bằng chứng của bước đó trên bàn cờ. Hai nút **JSON** / **MD** tải toàn bộ vết suy diễn về máy.
 
 ### 2.2. Kịch bản chơi thử 5 phút
 
@@ -144,16 +145,17 @@ DPLL Counters  : 3 decisions, 449 propagations, 0 backtracks
 python -m pytest tests -v
 ```
 
-Hiện có **23 test, tất cả pass** (khoảng 35 giây). Các file test:
+Hiện có **37 test, tất cả pass** (khoảng 20–35 giây). Các file test:
 
 | File | Kiểm tra gì |
 | :--- | :--- |
-| `test_dpll.py` | Ví dụ trang 4 của đề, pigeonhole PHP(4,3) UNSAT có quay lui, gán đủ biến tự do |
+| `test_dpll.py` | Ví dụ trang 4 của đề, pigeonhole PHP(4,3) UNSAT có quay lui, gán đủ biến tự do, `SolverTimeoutError`, khử literal thuần |
+| `test_puzzle_loader.py` | Loader bắt lỗi file JSON (trùng `clue_id`, clue sai với đáp án, thiếu thẻ mở đầu…) |
 | `test_cnf_vs_semantic.py` | **So CNF với bộ đánh giá ngữ nghĩa trên cả 2⁹ = 512 phép gán** cho mọi loại clue |
 | `test_regions_clues.py` | Hàng, cột, hàng xóm (góc/cạnh/giữa), danh sách ô, vùng mở rộng, validator bắt lỗi tham số |
 | `test_agent_engine.py` | Tách engine/agent, NOT_PROVABLE/CONTRADICTED, giải đủ cả 2 kiểu mã hóa, hint MUS, STUCK/INCONSISTENT, bộ sinh đề |
 | `test_coupled_backtracking.py` | Các màn "coupled" buộc DPLL phải quay lui, Jeroslow-Wang giảm số lần quay lui |
-| `test_gui_api.py` | Các API của web (load, verdict, hint, highlight, step, auto-solve, uniqueness, **không lộ đáp án**). So sánh A/B không làm đổi bàn chơi. Bấm step sau khi SOLVED/STUCK không sinh trace trùng. INCONSISTENT_KB. Viết hoa tên trong clue ghép |
+| `test_gui_api.py` | Các API của web (load, verdict, hint, highlight, step, auto-solve, uniqueness, **không lộ đáp án**). So sánh A/B không làm đổi bàn chơi. Bấm step sau khi SOLVED/STUCK không sinh trace trùng. INCONSISTENT_KB. Viết hoa tên trong clue ghép. `/api/generate`, load JSON tự tạo, restart, settings |
 
 ---
 

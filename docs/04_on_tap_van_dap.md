@@ -151,7 +151,7 @@ Chuẩn bị trước: mở terminal ở `Source/`, chạy `python main.py`, m�
 6. **Màn ambiguous, rồi màn inconsistent** (1 phút): STUCK và INCONSISTENT.
 7. **Màn 5x5 Figure 1 showcase** (30 giây): clue ghép và clue liên thông, bấm Kiểm tra Duy nhất.
 8. **So sánh DPLL** trên màn `4x4_06_coupled_crucible` (30 giây): Jeroslow-Wang quay lui ít hơn Fixed Order, witness pruning gọi SAT ít hơn. Nhấn mạnh rằng đây là sandbox, bàn đang chơi không đổi.
-9. (Nếu được hỏi) chạy `python -m pytest tests -q` để có 23 passed.
+9. (Nếu được hỏi) chạy `python -m pytest tests -q` để có 37 passed.
 
 ---
 
@@ -196,4 +196,4 @@ Mỗi người nên tự luyện **giải thích to thành tiếng** trong 1 ph�
 - [ ] Zip lớn hơn 20MB thì upload Drive và nộp link.
 - [ ] Mở lại `Report.pdf`: link video đúng, không còn chữ `REPLACE_WITH`, `StudentID_`, `Member 1`.
 - [ ] Phụ lục GenAI: ghi trung thực, **mỗi người phải giải thích được phần code mình đứng tên**.
-- [ ] Chạy `python -m pytest tests -q` lần cuối (kỳ vọng 23 passed).
+- [ ] Chạy `python -m pytest tests -q` lần cuối (kỳ vọng 37 passed).
