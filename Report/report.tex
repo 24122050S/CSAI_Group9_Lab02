@@ -1,0 +1,1034 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+% Báo cáo Nhóm 9 -- Project 2 (Griductive Solver); định dạng theo báo cáo Project 1 (article, 14pt).
+% Số liệu đối chiếu mã nguồn tại commit 4922531 (main), đo lại ngày 28/11/2026 (Asia/Saigon).
+% Biên dịch: xelatex report.tex (2 lần để có mục lục). Logo hcmus.png nằm cùng thư mục.
+% Tìm \canbosung để thấy các chỗ nhóm còn phải điền (phân công, % hoàn thành, link video, khai báo AI).
+\documentclass[a4paper]{article}
+\usepackage{iftex}
+\usepackage{lmodern}
+\ifPDFTeX
+  \usepackage[T5]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \IfFileExists{vietnamese.ldf}{\usepackage[vietnamese]{babel}}{%
+    \usepackage{babel}\babelprovide[import,main]{vietnamese}}
+\else
+  \usepackage{fontspec}
+  \defaultfontfeatures{Ligatures=TeX}
+  \setmainfont[
+    SlantedFont={lmromanslant10-regular.otf},
+    BoldSlantedFont={lmromanslant10-bold.otf}
+  ]{Latin Modern Roman}
+  \setsansfont{Latin Modern Sans}
+  \setmonofont{Latin Modern Mono}
+  \usepackage{babel}
+  \babelprovide[import,main]{vietnamese}
+\fi
+\usepackage{amsmath,amssymb}
+\usepackage[left=2.5cm,right=2cm,top=2cm,bottom=2.5cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{graphicx,float}
+\usepackage{xurl}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,arrows.meta,fit}
+\usepackage{enumitem,array,tabularx,booktabs}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable}
+\usepackage{indentfirst,setspace}
+\usepackage{scrextend}
+\changefontsizes{14pt}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Griductive Solver - Bao cao Nhom 9},pdfauthor={Nhom 9}}
+\onehalfspacing
+\setlength{\parindent}{2em}
+\setlength{\emergencystretch}{2em}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\setlist{itemsep=2pt,topsep=5pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\definecolor{reportblue}{RGB}{26,62,100}
+\definecolor{reportgray}{RGB}{245,247,249}
+\newcommand{\canbosung}[1]{\textcolor{red!65!black}{\textbf{[Cần bổ sung: #1]}}}
+\newcommand{\tep}[1]{{\small\ttfamily\detokenize{#1}}}
+\newcommand{\teps}[1]{{\scriptsize\ttfamily\detokenize{#1}}}
+\newcommand{\cbs}{\textcolor{red!65!black}{\textbf{[Cần bổ sung]}}}
+\newcommand{\phienban}{\texttt{4922531}}
+\newcommand{\ngaykiemtra}{28/11/2026}
+% ===== THÔNG TIN NHÓM: sửa tại đây trước khi nộp =====
+\newcommand{\giangvien}{Lê Hoài Bắc, Nguyễn Ngọc Đức}
+\newcommand{\lopmonhoc}{24TNT1}
+\newcommand{\tvone}{Nguyễn Duy Đạt}
+\newcommand{\tvtwo}{Trần Đình Tấn Phát}
+\newcommand{\tvthree}{Phạm Hoàng Hải Đăng}
+\newcommand{\tvfour}{Nguyễn Hoàng Sang}
+\newcommand{\tvfive}{Nguyễn Đỗ Bảo Kiên}
+% Đề yêu cầu link Google Drive (KHÔNG dùng YouTube). Thay bằng \url{https://drive.google.com/...}
+\newcommand{\linkvideo}{\canbosung{link Google Drive của video demo}}
+\newtcolorbox{ghichu}[1]{colback=reportblue!4,colframe=reportblue,title=#1,
+  fonttitle=\bfseries,breakable,boxrule=0.6pt}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{reportgray},
+  breaklines=true,columns=fullflexible,keepspaces=true,frame=single,
+  numbers=left,numberstyle=\tiny\color{gray},numbersep=5pt,
+  showstringspaces=false,tabsize=2,captionpos=b}
+
+\pagestyle{plain}
+\newcommand{\chenhinh}[4][0.9\textwidth]{%
+  \begin{figure}[H]\centering\includegraphics[width=#1]{#2}%
+  \caption{#3}\label{#4}\end{figure}}
+\newcommand{\frontmatterheading}[1]{\section*{#1}}
+% Kiểu bảng chung của báo cáo
+\newcommand{\bangdau}{\centering\small\renewcommand{\arraystretch}{1.35}%
+  \setlength{\tabcolsep}{6pt}\arrayrulecolor{black!25}}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay,inner sep=0,outer sep=0]
+  \draw[blue!70!black,line width=4pt]
+    ([xshift=-1.5cm,yshift=-2cm]current page.north east) coordinate (A)--
+    ([xshift=1.5cm,yshift=-2cm]current page.north west) coordinate(B)--
+    ([xshift=1.5cm,yshift=2cm]current page.south west) coordinate (C)--
+    ([xshift=-1.5cm,yshift=2cm]current page.south east) coordinate(D)--cycle;
+  \draw
+    ([yshift=0.5cm,xshift=-0.5cm]A)-- ([yshift=0.5cm,xshift=0.5cm]B)--
+    ([yshift=-0.5cm,xshift=0.5cm]B)--([yshift=-0.5cm,xshift=-0.5cm]B)--
+    ([yshift=0.5cm,xshift=-0.5cm]C)--([yshift=0.5cm,xshift=0.5cm]C)--
+    ([yshift=-0.5cm,xshift=0.5cm]C)--([yshift=-0.5cm,xshift=-0.5cm]D)--
+    ([yshift=0.5cm,xshift=-0.5cm]D)--([yshift=0.5cm,xshift=0.5cm]D)--
+    ([yshift=-0.5cm,xshift=0.5cm]A)--([yshift=-0.5cm,xshift=-0.5cm]A)--
+    ([yshift=0.5cm,xshift=-0.5cm]A);
+  \draw
+    ([yshift=-0.3cm,xshift=0.3cm]A)--([yshift=-0.3cm,xshift=-0.3cm]B)--
+    ([yshift=0.3cm,xshift=-0.3cm]B)--([yshift=0.3cm,xshift=0.3cm]B)--
+    ([yshift=-0.3cm,xshift=0.3cm]C)--([yshift=-0.3cm,xshift=-0.3cm]C)--
+    ([yshift=0.3cm,xshift=-0.3cm]C)--([yshift=0.3cm,xshift=0.3cm]D)--
+    ([yshift=-0.3cm,xshift=0.3cm]D)--([yshift=-0.3cm,xshift=-0.3cm]D)--
+    ([yshift=0.3cm,xshift=-0.3cm]A)--([yshift=0.3cm,xshift=0.3cm]A)--
+    ([yshift=-0.3cm,xshift=0.3cm]A);
+\end{tikzpicture}
+\begin{center}
+\vspace{7pt}
+\textbf{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}\\[7pt]
+\textbf{TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN}
+\vspace{0.7cm}
+
+\IfFileExists{hcmus.png}{\includegraphics[height=3cm]{hcmus.png}}{\vspace*{3cm}}
+\vspace{0.7cm}
+
+{\fontsize{18pt}{22pt}\selectfont\textbf{BÁO CÁO ĐỒ ÁN 2}}\\[7pt]
+{\fontsize{18pt}{22pt}\selectfont\textbf{CSC14003 -- CƠ SỞ TRÍ TUỆ NHÂN TẠO}}
+\end{center}
+\begin{flushleft}
+\fontsize{14pt}{17pt}\selectfont\textbf{\textsl{ĐỀ TÀI}}
+\end{flushleft}
+\begin{center}
+{\fontsize{24pt}{28pt}\selectfont\textbf{GRIDUCTIVE SOLVER}}\\[8pt]
+{\fontsize{14pt}{18pt}\selectfont\textit{Suy luận không đoán mò bằng logic mệnh đề, CNF và DPLL}}\\[12pt]
+{\fontsize{18pt}{22pt}\selectfont\textbf{Lớp: \lopmonhoc{} -- Nhóm 9}}\\[10pt]
+\textbf{Giảng viên: \giangvien}\\[14pt]
+{\fontsize{18pt}{22pt}\selectfont\textbf{Thành viên thực hiện:}}\\[12pt]
+\begin{tabular}{l @{\hspace{2cm}} c}
+\multicolumn{1}{c}{\textbf{\textit{Họ và tên}}} & \textbf{\textit{MSSV}}\\[0.35cm]
+\textbf{Nguyễn Duy Đạt} & \textbf{24122014}\\
+\textbf{Phạm Hoàng Hải Đăng} & \textbf{24122030}\\
+\textbf{Nguyễn Đỗ Bảo Kiên} & \textbf{24122039}\\
+\textbf{Trần Đình Tấn Phát} & \textbf{24122046}\\
+\textbf{Nguyễn Hoàng Sang} & \textbf{24122050}\\
+\end{tabular}
+\vfill
+\end{center}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\pagenumbering{arabic}
+\begingroup
+\singlespacing
+\tableofcontents
+\endgroup
+\newpage
+
+\frontmatterheading{Lời cảm ơn}
+Nhóm xin cảm ơn giảng viên \giangvien{} và học phần Cơ sở Trí tuệ Nhân tạo đã cung cấp kiến thức nền tảng và định hướng thực hiện đồ án. Sau Project 1 về tìm kiếm trên không gian trạng thái, Project 2 giúp nhóm đi tiếp sang biểu diễn tri thức và suy diễn: từ một trò chơi suy luận trên lưới, nhóm phải mã hóa tri thức thành CNF, tự cài bộ giải SAT và chứng minh từng kết luận thay vì đoán. Nhóm mong nhận được góp ý để hoàn thiện cả mô hình, thực nghiệm và cách trình bày.
+
+\frontmatterheading{Lời cam đoan}
+Báo cáo được trình bày dựa trên mã nguồn, bộ màn chơi và kết quả chạy lưu trong repo của nhóm tại commit \phienban{}. Mọi số liệu thực nghiệm được đo lại từ chương trình vào ngày \ngaykiemtra, không điền bằng số ước lượng. Các thư viện và tài liệu kế thừa được ghi nguồn; phạm vi sử dụng công cụ AI được khai báo tại Phụ lục C.
+
+\frontmatterheading{Lời cam kết}
+Các thành viên có trách nhiệm hiểu mã nguồn và giải thích được mô hình mệnh đề, cách mã hóa CNF, thuật toán DPLL, vòng suy diễn và kết quả thực nghiệm. Việc dùng tài liệu tham khảo và AI không thay thế trách nhiệm kiểm chứng của từng người. Nhóm sẽ cập nhật báo cáo khi mã nguồn hoặc giao thức thực nghiệm thay đổi.
+
+\frontmatterheading{Tóm tắt}
+Đồ án xây dựng trò chơi Griductive và một bộ giải \emph{không đoán mò} bằng Python. Mỗi nhân vật $i$ ứng với một biến mệnh đề $C_i$ (đúng khi là Tội phạm). Ở bước $t$, kho tri thức $KB_t$ chỉ gồm các manh mối đã lật và các kết luận đã chứng minh, được mã hóa tự động sang CNF. Một kết luận chỉ được chấp nhận khi nó là hệ quả logic: $KB_t \models C_i$ khi và chỉ khi $KB_t \wedge \neg C_i$ không thỏa được, và điều này được kiểm tra bằng bộ giải DPLL do nhóm tự cài.
+
+Sản phẩm gồm giao diện web (Flask) có đủ Load, Restart, Hint, Auto Solve, phân biệt \texttt{NOT\_PROVABLE} và \texttt{CONTRADICTED}; kiến trúc tách \texttt{GameEngine} giữ đáp án với \texttt{DeductiveLogicAgent} chỉ thấy trạng thái công khai; bộ mã hóa CNF cho 6 mẫu manh mối bắt buộc và 5 họ mở rộng (vùng nâng cao, so sánh hai vùng, chẵn lẻ, manh mối ghép, liên thông); kiểm tra nghiệm duy nhất và gợi ý dựa trên tập manh mối tối thiểu (MUS). Bộ dữ liệu có 19 màn ($3\times3$, $4\times4$, $5\times5$), trong đó có một màn cố ý thiếu dữ kiện (\texttt{STUCK}) và một màn cố ý mâu thuẫn (\texttt{INCONSISTENT}). Bộ kiểm thử có 37 phép thử, tất cả đạt.
+
+Thực nghiệm chạy 4 cấu hình trên cùng 19 màn (76 lượt, không có lượt nào hết thời gian). Heuristic Jeroslow--Wang giảm tổng số lần quay lui từ 1\,251 xuống 274 ($-78{,}1\%$); cắt tỉa theo mô hình mẫu (witness) giảm số lần gọi SAT từ 4\,370 xuống 2\,380 ($-45{,}5\%$) mà không đổi kết luận. Bộ đếm tuần tự Sinz dùng trung bình 165,2 biến phụ so với 9,7 và làm số lần lan truyền tăng khoảng 5,3 lần, nhưng lại gọn hơn hẳn mã hóa tổ hợp ở một manh mối đếm trên vùng 12 ô (274 so với 1\,012 mệnh đề). Báo cáo trình bày mô hình hóa, dẫn xuất CNF, thuật toán kèm chứng minh, kết quả thực nghiệm, các trường hợp thất bại và giới hạn của hệ thống.
+
+\newpage
+
+% =====================================================================
+\section{Giới thiệu}
+\subsection{Bối cảnh và động cơ}
+Griductive là trò chơi suy luận trên lưới $N\times N$: mỗi ô có một nhân vật bí mật là Tội phạm hoặc Vô tội. Một vài thẻ được lật sẵn, mỗi thẻ lật cho biết trạng thái của nhân vật và một manh mối luôn đúng. Người chơi chỉ được kết luận về một nhân vật khi thông tin hiện có \emph{buộc} kết luận đó; kết luận đúng sẽ lật thẻ và mở thêm manh mối mới. Luật ``không được đoán'' biến trò chơi thành một bài toán suy diễn logic: phải phân biệt được một phép gán thỏa mãn các manh mối với một điều chắc chắn đúng trong \emph{mọi} phép gán như vậy.
+
+Đây là môi trường quan sát một phần, tất định và rời rạc. Kho tri thức chỉ tăng dần theo các thẻ được lật, và mỗi bước suy diễn là một câu hỏi hệ quả logic. Theo Russell và Norvig~\cite{aima}, câu hỏi $KB \models \alpha$ có thể quy về kiểm tra $KB \wedge \neg\alpha$ không thỏa được, và bài toán thỏa được (SAT) có thể giải bằng thủ tục DPLL~\cite{dp1960,dll1962}. Đồ án hiện thực hóa đúng chuỗi lập luận đó trên một trò chơi cụ thể.
+
+\subsection{Mục tiêu và câu hỏi đánh giá}
+Đồ án hướng tới bốn mục tiêu: cài lại trò chơi với giao diện chơi được; mã hóa tự động mọi manh mối sang CNF; tự cài bộ giải DPLL; xây dựng agent suy diễn không đoán mò cùng thực nghiệm có thể chạy lại. Các câu hỏi chính:
+\begin{enumerate}
+\item Làm sao biểu diễn manh mối và trạng thái công khai để $KB_t$ không bao giờ chứa thông tin ẩn?
+\item Mã hóa đếm trực tiếp (tổ hợp) và bộ đếm tuần tự Sinz khác nhau thế nào về kích thước công thức và thời gian giải trên các vùng của Griductive?
+\item Chiến lược chọn biến của DPLL ảnh hưởng thế nào tới số lần quay lui trên các màn có ràng buộc đan xen?
+\item Có thể giảm số lần gọi SAT của vòng suy diễn mà vẫn giữ nguyên kết luận không?
+\end{enumerate}
+
+\subsection{Phạm vi, sản phẩm và trạng thái hiện tại}
+Dự án được lập kế hoạch trong khoảng 3 tuần. Mã nguồn nằm trong \tep{Source/}: \tep{models/} (kiểu dữ liệu), \tep{logic/} (vùng, kiểm tra tham số, biến, bộ đánh giá ngữ nghĩa, bộ mã hóa CNF), \tep{solver/} (DPLL), \tep{agent/} (agent suy diễn, kiểm tra duy nhất, gợi ý, trace), \tep{engine/} (đọc đề, \texttt{GameEngine}, bộ sinh đề), \tep{gui/} (Flask, HTML/CSS/JS), \tep{experiments/} (benchmark, biểu đồ), \tep{puzzles/} (19 màn) và \tep{tests/}. Bảng~\ref{tab:pham-vi} đối chiếu các yêu cầu của đề với trạng thái hiện tại.
+
+\begin{table}[H]
+\bangdau
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash\bfseries}p{3.4cm}|Y|}
+\hline
+\rowcolor{blue!12}
+Hạng mục của đề & \textbf{Tình trạng tại commit \phienban} \\
+\hline
+4.1 Trò chơi (GUI) & Web Flask; hiển thị lưới, tọa độ, tên, nghề, trạng thái, manh mối; gọi Tội phạm/Vô tội; phân biệt \texttt{NOT\_PROVABLE}/\texttt{CONTRADICTED}; tô sáng vùng của manh mối; Load, Restart, Hint, Auto Solve. Tách \texttt{GameEngine}/\texttt{LogicAgent}. \\
+\hline
+4.2 Biểu diễn, CNF & Ánh xạ biến tất định; kiểm tra tham số và vùng; CNF tự động cho 6 mẫu lõi và 5 họ mở rộng; mệnh đề đơn cho kết luận đã chứng minh; báo cáo số biến chính, biến phụ, số mệnh đề; bộ đánh giá ngữ nghĩa độc lập. \\
+\hline
+4.3 DPLL & Tự cài: lan truyền đơn vị, phát hiện xung đột, chọn biến tất định (thứ tự cố định hoặc Jeroslow--Wang), đệ quy và quay lui, trả về phép gán đầy đủ; đếm decisions, propagations, backtracks, thời gian. Tùy chọn: khử literal thuần. \\
+\hline
+4.4 Agent & Phân loại \texttt{CRIMINAL}/\texttt{INNOCENT}/\texttt{UNKNOWN}; chỉ chọn kết luận bị ép; trace đầy đủ từng bước; kiểm tra duy nhất riêng; Hint không đọc đáp án. \\
+\hline
+4.5 Thực nghiệm & 19 màn $\times$ 4 cấu hình; ghi đủ 6 nhóm chỉ số; báo cáo cả \texttt{STUCK}, \texttt{INCONSISTENT} và timeout. \\
+\hline
+Kiểm thử & 37 phép thử \texttt{pytest}, tất cả đạt (Mục~\ref{sec:kiem-thu}). \\
+\hline
+Video demo & \linkvideo{} (Phụ lục A). \\
+\hline
+\end{tabularx}
+\caption{Phạm vi và tình trạng triển khai so với yêu cầu của đề.}
+\label{tab:pham-vi}
+\end{table}
+
+\subsection{Bố cục báo cáo}
+Mục 2 trình bày mô hình bài toán: biến, ngữ nghĩa manh mối, kho tri thức và giao thức lật thẻ. Mục 3 dẫn xuất CNF cho manh mối nhị phân, manh mối đếm và các mở rộng. Mục 4 trình bày DPLL, phân loại bằng phản chứng, vòng suy diễn, kiểm tra duy nhất và gợi ý, kèm một ví dụ chạy tay. Mục 5 mô tả giao diện và bộ màn chơi. Mục 6 trình bày thực nghiệm và kiểm thử. Mục 7 ghi nhận phân công và quy trình làm việc. Mục 8 tổng kết. Phụ lục gồm video, lệnh tái lập và khai báo sử dụng AI.
+
+% =====================================================================
+\section{Mô hình hóa bài toán}
+\subsection{Luật chơi và giao thức lật thẻ}
+Một màn là lưới $N\times N$ với $N\in\{3,4,5\}$. Hàng đánh số $1..N$ từ trên xuống, cột đánh chữ $A, B, \dots$ từ trái sang; ví dụ \texttt{C2} là cột C, hàng 2. Mỗi ô có một nhân vật với tên, nghề nghiệp, trạng thái ẩn và đúng một manh mối. Tên và nghề không mang ý nghĩa logic trừ khi manh mối nhắc đến. Mọi manh mối đã lật đều đúng, bất kể người nói là Tội phạm hay Vô tội.
+
+Khi người chơi hoặc agent gửi kết luận $V\in\{\text{CRIMINAL},\text{INNOCENT}\}$ cho ô $j$ chưa lật, \texttt{GameEngine} kiểm tra trên dữ liệu công khai:
+\begin{itemize}
+\item nếu $KB_t \models V$: chấp nhận (\texttt{ACCEPTED}), lật thẻ, thêm trạng thái và manh mối của $j$ để tạo $KB_{t+1}$;
+\item nếu $KB_t \models \neg V$: từ chối với \texttt{CONTRADICTED};
+\item nếu không bên nào bị ép: từ chối với \texttt{NOT\_PROVABLE}, \emph{kể cả khi $V$ tình cờ trùng đáp án ẩn};
+\item nếu $KB_t$ tự mâu thuẫn: trả \texttt{INCONSISTENT\_KB}.
+\end{itemize}
+Kết luận bị từ chối không làm thay đổi trạng thái trò chơi và không làm lộ manh mối ẩn. Một màn hợp lệ có đúng một phép gán Tội phạm/Vô tội thỏa toàn bộ manh mối.
+
+\subsection{Biến mệnh đề và ánh xạ tất định}
+Với mỗi nhân vật $i$, đề định nghĩa một biến chính
+\[
+C_i = \begin{cases} \text{True}, & \text{nếu } i \text{ là Tội phạm},\\ \text{False}, & \text{nếu } i \text{ là Vô tội}.\end{cases}
+\]
+Lớp \texttt{VariableManager} gán số biến theo thứ tự hàng (row-major): ô ở hàng $r$, cột thứ $c$ (tính từ 0) nhận số $(r-1)N + c + 1$. Với lưới $3\times3$: \texttt{A1}$=1$, \texttt{B1}$=2$, \texttt{C1}$=3$, \texttt{A2}$=4$, \dots, \texttt{C3}$=9$. Thứ tự này cũng là thứ tự chữ cái của tên nhân vật, vì bộ đọc đề kiểm tra tên được sắp theo ABC theo hàng. Biến phụ do các phép mã hóa sinh ra được cấp từ $N^2+1$ trở đi, có nhãn riêng (\texttt{sc\_}, \texttt{xor\_}, \texttt{or\_sel\_}, \dots) và được xóa mỗi khi xây lại $KB_t$, nên không bao giờ trùng với biến chính và không cộng dồn qua các bước.
+
+\subsection{Vùng và ngữ nghĩa manh mối}
+Manh mối được lưu ở dạng có cấu trúc (JSON), giao diện chỉ dựng câu tiếng Việt/Anh để hiển thị, không cần xử lý ngôn ngữ tự nhiên. Một vùng $R$ được phân giải thành danh sách ô duy nhất, sắp theo hàng. Bốn vùng bắt buộc là hàng, cột, hàng xóm (8 hướng, không tính chính ô đó: ô giữa có 8, ô cạnh có 5, ô góc có 3) và danh sách ô tường minh. Ký hiệu $[\![C_i]\!]\in\{0,1\}$ là chỉ báo $C_i$ đúng. Bảng~\ref{tab:clue-loi} là 6 mẫu bắt buộc.
+
+\begin{table}[H]
+\bangdau
+\begin{tabularx}{\textwidth}{|>{\bfseries}p{4.3cm}|Y|>{\centering\arraybackslash}p{3.9cm}|}
+\hline
+\rowcolor{blue!12}
+Mẫu & \textbf{Ý nghĩa} & \textbf{Nội dung logic} \\
+\hline
+FACT$(i,s)$ & Nhân vật $i$ có trạng thái $s$ & $C_i$ hoặc $\neg C_i$ \\
+\hline
+SAME$(i,j)$ & Hai người cùng phe & $C_i \leftrightarrow C_j$ \\
+\hline
+DIFFERENT$(i,j)$ & Hai người khác phe & $C_i \oplus C_j$ \\
+\hline
+EXACTLY$(k,R)$ & Đúng $k$ Tội phạm trong $R$ & $\sum_{i\in R}[\![C_i]\!] = k$ \\
+\hline
+AT\_LEAST$(k,R)$ & Ít nhất $k$ Tội phạm trong $R$ & $\sum_{i\in R}[\![C_i]\!] \ge k$ \\
+\hline
+AT\_MOST$(k,R)$ & Nhiều nhất $k$ Tội phạm trong $R$ & $\sum_{i\in R}[\![C_i]\!] \le k$ \\
+\hline
+\end{tabularx}
+\caption{Sáu mẫu manh mối bắt buộc. NO$(R)$ được chuẩn hóa thành EXACTLY$(0,R)$.}
+\label{tab:clue-loi}
+\end{table}
+
+Với manh mối đếm, bộ kiểm tra tham số (\texttt{ClueValidator}) bắt buộc $0\le k\le |R|$. Các manh mối đếm, chẵn lẻ và liên thông có thêm tham số \texttt{target\_status}, cho phép đếm người Vô tội; khi đó literal đếm là $\neg C_i$ thay cho $C_i$.
+
+Đề yêu cầu ít nhất hai mở rộng. Nhóm cài năm họ mở rộng (Bảng~\ref{tab:clue-mo-rong}). Họ thứ nhất mở rộng ngôn ngữ vùng nên dùng được trong mọi manh mối đếm; bốn họ còn lại là mẫu manh mối mới.
+
+\begin{table}[H]
+\bangdau
+\begin{tabularx}{\textwidth}{|>{\bfseries}p{3.4cm}|Y|}
+\hline
+\rowcolor{blue!12}
+Mở rộng & \textbf{Ngữ nghĩa} \\
+\hline
+1. Vùng nâng cao & Giao hai vùng (\texttt{INTERSECTION}), hàng xóm chung của hai người (\texttt{COMMON\_NEIGHBORS}), 4 góc (\texttt{CORNERS}), viền ngoài (\texttt{BOUNDARY}), các ô giữa hai người cùng hàng/cột (\texttt{BETWEEN}), tia theo hướng trái/phải/trên/dưới (\texttt{DIRECTIONAL}), những người cùng nghề (\texttt{PROFESSION}). \\
+\hline
+2. So sánh hai vùng & MORE\_CRIMINALS$(R_1,R_2)$: $\sum_{R_1}[\![C_i]\!] > \sum_{R_2}[\![C_j]\!]$; EQUAL\_CRIMINALS$(R_1,R_2)$: hai tổng bằng nhau. \\
+\hline
+3. Chẵn lẻ & PARITY$(R,\text{ODD}|\text{EVEN})$: $\big(\sum_{R}[\![C_i]\!]\big) \bmod 2 = 1$ hoặc $0$. \\
+\hline
+4. Manh mối ghép & COMPOUND$(op,\Phi_1,\Phi_2,\dots)$ với $op\in\{\text{AND},\text{OR},\text{IMPLIES}\}$; manh mối con có thể là bất kỳ mẫu nào, lồng đệ quy. \\
+\hline
+5. Liên thông & CONNECTED$(R,s)$: các ô trạng thái $s$ trong $R$ tạo thành tối đa một thành phần liên thông theo cạnh. \\
+\hline
+\end{tabularx}
+\caption{Năm họ mở rộng đã cài đặt.}
+\label{tab:clue-mo-rong}
+\end{table}
+
+\subsection{Bộ đánh giá ngữ nghĩa độc lập}
+Theo mục 4.2 của đề, mỗi mẫu manh mối có một bộ đánh giá trực tiếp không đi qua CNF. \texttt{SemanticEvaluator.evaluate(clue, assignment)} nhận một phép gán đầy đủ và trả về đúng/sai bằng Python thuần: so sánh trực tiếp cho FACT/SAME/DIFFERENT, đếm cho các mẫu đếm, so sánh hai tổng, lấy số dư cho chẵn lẻ, đệ quy \texttt{all}/\texttt{any}/$(\neg a \vee b)$ cho manh mối ghép, và BFS cho liên thông. Bộ đánh giá được dùng ở ba nơi: kiểm thử chéo với bộ mã hóa CNF trên toàn bộ $2^9=512$ phép gán của lưới $3\times3$; bộ đọc đề kiểm tra mọi manh mối đúng với đáp án ẩn; bộ sinh đề kiểm tra đề sinh ra.
+
+\subsection{Kho tri thức công khai}
+Gọi $\mathcal{R}_t$ là tập thẻ đã lật ở bước $t$ và $s_i$ là trạng thái đã chứng minh của $i\in\mathcal{R}_t$. Kho tri thức là
+\begin{gather*}
+KB_t \;=\; \bigwedge_{i\in\mathcal{R}_t} \mathrm{CNF}(\text{clue}_i) \;\wedge\; \bigwedge_{i\in\mathcal{R}_t} U(i,s_i),\\
+U(i,\text{Criminal}) = (C_i),\qquad U(i,\text{Innocent}) = (\neg C_i).
+\end{gather*}
+Trạng thái ẩn và manh mối chưa lật không bao giờ có trong $KB_t$. Điều này được bảo đảm bằng cấu trúc chứ không chỉ bằng quy ước: hàm \texttt{build\_from\_public\_state} của \texttt{CNFEncoder} chỉ nhận một \texttt{PublicGameState}, và hàm khởi tạo của \texttt{PublicCellState} ném lỗi nếu một thẻ úp mang trạng thái khác \texttt{UNKNOWN} hoặc có manh mối.
+
+\subsection{Kiến trúc phần mềm và tách vai trò}
+Đề yêu cầu tách hai vai trò: \texttt{GameEngine} sở hữu toàn bộ đề, đáp án và manh mối chưa lật; Logic Agent chỉ nhận trạng thái công khai. Hình~\ref{fig:kien-truc} mô tả ba vùng dữ liệu của hệ thống.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw,rounded corners=2pt,align=center,minimum height=1.0cm,text width=3.45cm,fill=white},
+  zone/.style={draw,dashed,rounded corners=4pt,inner sep=8pt},
+  arr/.style={-{Stealth[length=2.2mm]},thick}
+]
+\node[box] (loader) {\textbf{PuzzleLoader}\\kiểm tra đề, mọi manh mối đúng (dùng SemanticEvaluator)};
+\node[box,below=0.55cm of loader,fill=red!6] (engine) {\textbf{GameEngine}\\\texttt{\_\_ground\_truth}, \texttt{\_\_clues}\\trọng tài \texttt{submit\_verdict}};
+\node[box,below=0.55cm of engine] (uniq) {\textbf{UniquenessChecker}\\toàn bộ manh mối, chặn trên biến chính};
+\node[zone,draw=red!60!black,fit=(loader)(engine)(uniq),label={[red!60!black,font=\small\bfseries]above:Vùng bí mật}] (z1) {};
+
+\node[box,right=2.3cm of engine,fill=yellow!10] (pub) {\textbf{PublicGameState}\\bất biến; thẻ úp: \texttt{UNKNOWN}, không manh mối};
+\node[zone,draw=orange!70!black,fit=(pub),label={[orange!70!black,font=\small\bfseries]above:Ranh giới}] (z2) {};
+
+\node[box,right=1.0cm of pub,yshift=1.6cm] (enc) {\textbf{CNFEncoder} + \textbf{VariableManager}\\xây $KB_t$};
+\node[box,below=0.55cm of enc] (dpll) {\textbf{DPLLSolver}\\SAT/UNSAT, thống kê};
+\node[box,below=0.55cm of dpll,fill=green!6] (agent) {\textbf{DeductiveLogicAgent}\\phân loại, chọn ô bị ép};
+\node[box,below=0.55cm of agent] (hint) {\textbf{HintEngine}\\MUS bằng phép xóa};
+\node[zone,draw=blue!60!black,fit=(enc)(dpll)(agent)(hint),label={[blue!60!black,font=\small\bfseries]above:Vùng công khai}] (z3) {};
+
+\draw[arr] (loader) -- (engine);
+\draw[arr] (engine) -- (uniq);
+\draw[arr,orange!70!black] (engine.east) -- node[above,font=\tiny]{\texttt{get\_public\_state}} (pub.west);
+\draw[arr] (pub.east) -- (enc.west);
+\draw[arr] (enc) -- (dpll);
+\draw[arr] (dpll) -- (agent);
+\draw[arr] (pub.east) -- (agent.west);
+\draw[arr] (pub.east) -- (hint.west);
+\draw[arr,green!45!black] (agent.south west) .. controls +(-2.2,-1.4) and +(1.0,-1.6) .. node[below,font=\scriptsize,pos=0.55]{\texttt{submit\_verdict}} (engine.south east);
+\end{tikzpicture}
+\caption{Ba vùng dữ liệu. Mũi tên vào vùng công khai chỉ đi qua \texttt{PublicGameState}. \texttt{UniquenessChecker} nằm trong gói \texttt{agent/} nhưng chỉ \texttt{GameEngine} gọi với toàn bộ manh mối.}
+\label{fig:kien-truc}
+\end{figure}
+
+Một nước đi diễn ra như sau: (1) \texttt{submit\_verdict(cell, verdict)} được gọi; (2) engine lấy \texttt{get\_public\_state()} rồi dùng \texttt{classify\_single\_cell} của agent để kiểm tra \emph{trên dữ liệu công khai}; (3) chỉ khi kết luận được chứng minh, ô được thêm vào tập đã lật và lần gọi \texttt{get\_public\_state()} sau sẽ chứa trạng thái cùng manh mối của nó. Engine dùng hàm phân loại của agent làm trọng tài, nhưng chiều ngược lại không tồn tại: agent không nhận dữ liệu bí mật nào. Thuộc tính bí mật dùng name mangling của Python (\texttt{\_\_ground\_truth}); đây chỉ là rào cản chống truy cập nhầm, không phải cơ chế bảo mật. Ranh giới thực sự nằm ở API: trình duyệt chỉ nhận trạng thái công khai, mọi kiểm tra logic chạy ở server.
+
+\begin{ghichu}{Lỗi bảo mật đã phát hiện và sửa (PR \#1)}
+Kiểm tra nghiệm duy nhất giải trên \emph{toàn bộ} manh mối, nên mô hình nó tìm được chính là đáp án ẩn. Bản đầu tiên của API \texttt{/api/uniqueness} gửi nguyên kết quả (gồm \texttt{primary\_solution}) về trình duyệt: giao diện không hiển thị, nhưng mở DevTools là thấy toàn bộ đáp án. Nhóm thêm \texttt{UniquenessReport.to\_public\_dict()} bỏ các trường chứa nghiệm, cùng phép thử khẳng định phản hồi không chứa chuỗi \texttt{CRIMINAL}/\texttt{INNOCENT} nào.
+\end{ghichu}
+
+% =====================================================================
+\section{Mã hóa CNF}
+\subsection{Quy ước}
+Một mệnh đề là bộ số nguyên, ví dụ $(-1, 2)$ nghĩa là $\neg C_1 \vee C_2$; CNF là danh sách mệnh đề; mệnh đề rỗng $()$ luôn sai nên làm công thức không thỏa được. Mọi manh mối đi qua \texttt{ClueValidator} trước khi mã hóa, nên manh mối sai tham số không bao giờ vào $KB_t$. Bộ mã hóa trả về \texttt{EncodedKnowledgeBase} gồm danh sách mệnh đề, số biến chính, số biến phụ, số mệnh đề, các manh mối đang hoạt động và các ô đã chứng minh; đây là các con số đề yêu cầu báo cáo.
+
+\subsection{Manh mối nhị phân}
+FACT cho một mệnh đề đơn. SAME và DIFFERENT dẫn xuất như sau:
+\begin{align*}
+\text{SAME}(i,j):\quad C_i \leftrightarrow C_j
+ &\equiv (C_i \to C_j) \wedge (C_j \to C_i)\\
+ &\equiv (\neg C_i \vee C_j) \wedge (C_i \vee \neg C_j),\\[4pt]
+\text{DIFFERENT}(i,j):\quad C_i \oplus C_j
+ &\equiv (C_i \vee C_j) \wedge \neg(C_i \wedge C_j)\\
+ &\equiv (C_i \vee C_j) \wedge (\neg C_i \vee \neg C_j).
+\end{align*}
+Mỗi manh mối cho đúng 2 mệnh đề và 0 biến phụ. DIFFERENT đọc là ``ít nhất một người là Tội phạm'' và ``không phải cả hai''. Ví dụ manh mối của Bea trong màn hướng dẫn, ``Bea (B1) và Derek (A2) khác phe'', cho $(C_2 \vee C_4) \wedge (\neg C_2 \vee \neg C_4)$.
+
+\subsection{Manh mối đếm: mã hóa tổ hợp trực tiếp}
+Đề cho phép mã hóa tổ hợp vì vùng thường nhỏ. Với literal $l_1,\dots,l_n$ ($l_i=C_i$ khi đếm Tội phạm, $l_i=\neg C_i$ khi đếm Vô tội):
+\begin{itemize}
+\item $\sum l_i \le k$ nghĩa là không có $k+1$ literal nào cùng đúng: với mọi $S\subseteq\{1..n\}$, $|S|=k+1$, thêm $\bigvee_{i\in S}\neg l_i$. Có $\binom{n}{k+1}$ mệnh đề.
+\item $\sum l_i \ge k$ nghĩa là nhiều nhất $n-k$ literal sai, tương đương mọi tập con $n-k+1$ literal phải có ít nhất một literal đúng: với mọi $|S|=n-k+1$, thêm $\bigvee_{i\in S} l_i$. Có $\binom{n}{n-k+1}$ mệnh đề.
+\item $\sum l_i = k$ là hội của hai phần trên.
+\end{itemize}
+Các trường hợp biên được xử lý trước: $k\ge n$ với AT\_MOST và $k\le 0$ với AT\_LEAST cho CNF rỗng (luôn đúng); $k=0$ (AT\_MOST) hoặc $k=n$ (AT\_LEAST) cho $n$ mệnh đề đơn; $k$ ngoài miền cho $[()]$ (không thỏa được).
+
+\paragraph{Ví dụ 1 (manh mối mở đầu của màn hướng dẫn).} Abel (\texttt{A1}) Vô tội và nói ``Có đúng 2 Tội phạm ở hàng 1'', tức EXACTLY$(2,\{C_1,C_2,C_3\})$:
+\begin{align*}
+\text{AT\_MOST}(2):&\quad \tbinom{3}{3}=1:\quad (\neg C_1 \vee \neg C_2 \vee \neg C_3),\\
+\text{AT\_LEAST}(2):&\quad \tbinom{3}{2}=3:\quad (C_1 \vee C_2) \wedge (C_1 \vee C_3) \wedge (C_2 \vee C_3).
+\end{align*}
+Cộng mệnh đề đơn $(\neg C_1)$ của Abel, $KB_0$ có đúng 5 mệnh đề, khớp với số liệu chương trình báo ở bước 1 (Bảng~\ref{tab:trace}).
+
+\paragraph{Ví dụ 2.} EXACTLY$(2,\{C_1,C_2,C_3,C_4\})$ cho $\binom43+\binom43=8$ mệnh đề, đúng với đầu ra của bộ mã hóa:
+\begin{align*}
+\le 2:&\quad (\neg C_1\vee\neg C_2\vee\neg C_3)\wedge(\neg C_1\vee\neg C_2\vee\neg C_4)\\
+ &\quad\wedge(\neg C_1\vee\neg C_3\vee\neg C_4)\wedge(\neg C_2\vee\neg C_3\vee\neg C_4),\\
+\ge 2:&\quad (C_1\vee C_2\vee C_3)\wedge(C_1\vee C_2\vee C_4)\wedge(C_1\vee C_3\vee C_4)\wedge(C_2\vee C_3\vee C_4).
+\end{align*}
+
+\subsection{Manh mối đếm: bộ đếm tuần tự Sinz}
+Để so sánh, nhóm cài thêm bộ đếm tuần tự của Sinz~\cite{sinz2005} cho AT\_MOST$(k)$ với $1\le k<n$. Biến phụ $s_{i,j}$ ($1\le i\le n-1$, $1\le j\le k$) mang nghĩa ``trong $i$ literal đầu có ít nhất $j$ literal đúng''; mã hóa một chiều: literal đúng \emph{buộc} bộ đếm tăng.
+\begin{align*}
+i=1:&\quad (\neg l_1 \vee s_{1,1}) \;\wedge\; \textstyle\bigwedge_{j=2}^{k}(\neg s_{1,j}),\\
+1<i<n:&\quad (\neg l_i \vee s_{i,1}) \wedge (\neg s_{i-1,1} \vee s_{i,1}) \wedge (\neg l_i \vee \neg s_{i-1,k})\\
+ &\quad\wedge \textstyle\bigwedge_{j=2}^{k}\big[(\neg l_i \vee \neg s_{i-1,j-1} \vee s_{i,j}) \wedge (\neg s_{i-1,j} \vee s_{i,j})\big],\\
+i=n:&\quad (\neg l_n \vee \neg s_{n-1,k}).
+\end{align*}
+Mệnh đề $(\neg l_i \vee \neg s_{i-1,k})$ là ``chặn tràn'': đã đếm đủ $k$ mà thêm một literal đúng là vi phạm. Tổng cộng có $(n-1)k$ biến phụ và $2nk+n-3k-1$ mệnh đề, tức $O(nk)$. AT\_LEAST$(k)$ được quy về AT\_MOST$(n-k)$ trên các literal đảo dấu, vì $\sum l_i\ge k \iff \sum \neg l_i \le n-k$.
+
+\paragraph{Ví dụ 3.} AT\_MOST$(1,\{C_1,C_2,C_3\})$ cấp $s_1=s_{1,1}$ (biến 10) và $s_2=s_{2,1}$ (biến 11), sinh 5 mệnh đề, đúng với đầu ra của bộ mã hóa:
+\[
+(\neg C_1\vee s_1)\wedge(\neg C_2\vee s_2)\wedge(\neg s_1\vee s_2)\wedge(\neg C_2\vee\neg s_1)\wedge(\neg C_3\vee\neg s_2).
+\]
+Mã hóa tổ hợp cho cùng ràng buộc chỉ cần 3 mệnh đề $(\neg C_1\vee\neg C_2)\wedge(\neg C_1\vee\neg C_3)\wedge(\neg C_2\vee\neg C_3)$. Bảng~\ref{tab:comb-vs-sinz} so sánh kích thước hai cách ở một số cặp $(n,k)$; các số đều đã được đối chiếu với chương trình.
+
+\begin{table}[H]
+\bangdau
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.4cm}|C|C|C|C|}
+\hline
+\rowcolor{blue!12}
+\textbf{Ràng buộc} & \textbf{Tổ hợp mệnh đề} & \textbf{Tổ hợp biến phụ} & \textbf{Sinz mệnh đề} & \textbf{Sinz biến phụ} \\
+\hline
+AT\_MOST$(1)$, $n=3$ & 3 & 0 & 5 & 2 \\
+AT\_MOST$(2)$, $n=4$ & 4 & 0 & 13 & 6 \\
+AT\_MOST$(2)$, $n=5$ & 10 & 0 & 18 & 8 \\
+AT\_MOST$(3)$, $n=8$ & 70 & 0 & 46 & 21 \\
+EXACTLY$(8)$, $n=12$ & 1\,012 & 0 & 274 & 132 \\
+\hline
+\end{tabularx}
+\caption{Kích thước mã hóa đếm. Dòng cuối là manh mối ``Có đúng 8 người Vô tội ở viền ngoài'' của màn \texttt{4x4\_06} ($\tbinom{12}{9}+\tbinom{12}{5}=220+792$ so với $179+95$).}
+\label{tab:comb-vs-sinz}
+\end{table}
+
+Với hàng, cột ($\le5$ ô) và hàng xóm ($\le8$ ô), mã hóa tổ hợp vừa nhỏ vừa không cần biến phụ. Sinz chỉ thắng khi vùng lớn và $k$ nằm giữa, như vùng viền 12 ô. Mục~\ref{sec:thuc-nghiem} cho thấy hệ quả của sự đánh đổi này lên thời gian giải.
+
+\subsection{Mã hóa các mở rộng}
+\paragraph{So sánh hai vùng.} Phần giao $R_1\cap R_2$ đóng góp như nhau ở hai vế nên bị loại, còn lại $R_1'=R_1\setminus R_2$ và $R_2'=R_2\setminus R_1$. Với mỗi $j\in R_2'$, chương trình tạo biến phụ $a_j\leftrightarrow\neg l_j$ bằng hai mệnh đề $(\neg a_j\vee\neg l_j)\wedge(a_j\vee l_j)$. Vì $\sum_{R_2'} l_j = |R_2'| - \sum a_j$:
+\begin{align*}
+\text{MORE}(R_1,R_2) &\iff \sum_{i\in R_1'} l_i + \sum_{j\in R_2'} a_j \;\ge\; |R_2'|+1,\\
+\text{EQUAL}(R_1,R_2) &\iff \sum_{i\in R_1'} l_i + \sum_{j\in R_2'} a_j \;=\; |R_2'|,
+\end{align*}
+rồi dùng lại bộ mã hóa đếm. Biến $a_j$ thực ra có thể thay bằng chính literal $\neg l_j$; nhóm giữ nó để CNF dễ đọc trong cửa sổ Soi CNF, đổi lại thêm 2 mệnh đề mỗi ô.
+
+\paragraph{Chẵn lẻ (chuỗi XOR Tseitin~\cite{tseitin1968}).} Mã hóa thẳng một ràng buộc chẵn lẻ trên $n$ biến cần $2^{n-1}$ mệnh đề. Chương trình đặt $acc=l_1$; với mỗi $l_m$ ở giữa, tạo biến phụ $z\leftrightarrow(acc\oplus l_m)$ bằng 4 mệnh đề loại bỏ 4 dòng sai của bảng chân trị:
+\[
+(\neg acc \vee \neg l_m \vee \neg z)\wedge(\neg acc \vee l_m \vee z)\wedge(acc \vee \neg l_m \vee z)\wedge(acc \vee l_m \vee \neg z),
+\]
+rồi gán $acc:=z$. Cuối cùng ép $acc\oplus l_n=1$ (ODD) hoặc $=0$ (EVEN) bằng 2 mệnh đề. Tổng cộng $n-2$ biến phụ và $4(n-2)+2$ mệnh đề. Ví dụ PARITY$(\{C_1,..,C_4\},\text{ODD})$ cho 2 biến phụ và 10 mệnh đề, khớp với chương trình.
+
+\paragraph{Manh mối ghép.} AND nối CNF của các manh mối con. OR dùng biến chọn $s_1,\dots,s_q$:
+\[
+F_1 \vee \dots \vee F_q \;\leadsto\; (s_1\vee\dots\vee s_q) \;\wedge\; \bigwedge_{b=1}^{q}\;\bigwedge_{D\in F_b}(\neg s_b \vee D).
+\]
+Cách này đúng cả khi các $F_b$ có biến phụ riêng $A_b$: vì $\exists$ phân phối qua $\vee$, $\exists A_1.F_1 \vee \exists A_2.F_2 \equiv \exists A_1,A_2,s.\,(\cdots)$; khi $s_b$ sai, mọi mệnh đề $(\neg s_b\vee\cdot)$ tự thỏa nên $A_b$ không bị ràng buộc. Ví dụ $C_1 \vee (C_2\wedge C_3)$ cho $(s_1\vee s_2)\wedge(\neg s_1\vee C_1)\wedge(\neg s_2\vee C_2)\wedge(\neg s_2\vee C_3)$. IMPLIES$(\Phi_1,\Phi_2)$ được mã hóa là $\neg\Phi_1\vee\Phi_2$.
+
+Điểm tinh tế là \emph{phủ định được thực hiện ở mức manh mối, không phủ định CNF}: một CNF có biến phụ biểu diễn $\exists A.F$, và $\neg\exists A.F \not\equiv \exists A.\neg F$. Bảng~\ref{tab:phu-dinh} liệt kê các quy tắc. Riêng CONNECTED không có phủ định gọn; bộ kiểm tra tham số chặn CONNECTED xuất hiện ở vế trái của IMPLIES (kiểm tra đệ quy ở mọi độ sâu).
+
+\begin{table}[H]
+\bangdau
+\begin{tabular}{|l|l|}
+\hline
+\rowcolor{blue!12}
+\textbf{Manh mối} & \textbf{Phủ định dùng khi mã hóa} \\
+\hline
+FACT$(i,s)$ & FACT$(i,\bar s)$ \\
+SAME $\leftrightarrow$ DIFFERENT & đổi chỗ cho nhau \\
+AT\_LEAST$(k)$ / AT\_MOST$(k)$ & AT\_MOST$(k-1)$ / AT\_LEAST$(k+1)$ \\
+EXACTLY$(k)$ & AT\_MOST$(k-1) \vee$ AT\_LEAST$(k+1)$ \\
+PARITY ODD $\leftrightarrow$ EVEN & đổi chỗ cho nhau \\
+MORE$(R_1,R_2)$ & MORE$(R_2,R_1) \vee$ EQUAL$(R_1,R_2)$ \\
+EQUAL$(R_1,R_2)$ & MORE$(R_1,R_2) \vee$ MORE$(R_2,R_1)$ \\
+AND / OR & De Morgan: OR / AND của các phủ định \\
+IMPLIES$(A,B)$ & $A \wedge \neg B$ \\
+CONNECTED & không hỗ trợ (bị chặn từ bước kiểm tra) \\
+\hline
+\end{tabular}
+\caption{Phủ định ở mức manh mối.}
+\label{tab:phu-dinh}
+\end{table}
+
+\paragraph{Liên thông.} Gọi $l_1,\dots,l_m$ là literal ``ô có trạng thái mục tiêu'' trong vùng. Nếu vùng là một đường thẳng (hàng, cột, tia), liên thông tương đương cấm mẫu $1\dots0\dots1$: với mọi $a<b<c$ thêm $(\neg l_a \vee l_b \vee \neg l_c)$, không cần biến phụ. Với vùng hai chiều có đồ thị kề cạnh $G_R$, chương trình chọn \emph{gốc chuẩn} là ô active có chỉ số nhỏ nhất, $r_i \leftrightarrow \big(l_i \wedge \bigwedge_{p<i}\neg l_p\big)$, rồi lan truyền $m-1$ lớp BFS $d_{i,t}$ với $d_{i,0}=r_i$:
+\[
+\bigwedge_{t=1}^{m-1}\bigwedge_{i=1}^{m}\Big[(\neg d_{i,t}\vee l_i)\wedge\big(\neg d_{i,t}\vee d_{i,t-1}\vee\textstyle\bigvee_{j\in N_R(i)} d_{j,t-1}\big)\Big]
+\;\wedge\;\bigwedge_{i=1}^{m}(\neg l_i\vee d_{i,m-1}).
+\]
+Mã hóa đúng (sound) vì $d_{i,t}$ chỉ bật được khi có đường đi qua các ô active từ gốc; đủ (complete) vì đường đi ngắn nhất giữa hai ô trong một thành phần $m$ ô có không quá $m-1$ cạnh. Số biến phụ là $m + m(m-1)$. Đây là nguồn biến phụ lớn nhất trong bộ màn: màn \texttt{3x3\_06} có 54 biến phụ và màn \texttt{5x5\_06} có 42 biến phụ dù cả hai dùng mã hóa đếm tổ hợp.
+
+\subsection{Kiểm chứng bộ mã hóa}
+Phép thử \tep{test_cnf_vs_semantic.py} duyệt toàn bộ 512 phép gán của lưới $3\times3$ và với mỗi manh mối kiểm tra: CNF thỏa được dưới giả định phép gán đó khi và chỉ khi \texttt{SemanticEvaluator} nói manh mối đúng. Vì bộ đánh giá được viết độc lập, phép thử này phát hiện được lỗi dẫn xuất mà việc đọc mã khó thấy.
+
+% =====================================================================
+\section{Thuật toán}
+\subsection{Bộ giải DPLL}
+\texttt{DPLLSolver} được viết bằng Python thuần, không dùng thư viện SAT. Hàm \texttt{solve(clauses, num\_vars, assumptions)} thêm các giả định thành mệnh đề đơn tạm thời (không sửa công thức gốc), chuẩn hóa công thức (bỏ literal trùng, bỏ mệnh đề hiển nhiên đúng $x\vee\neg x$, trả ngay UNSAT nếu có mệnh đề rỗng) rồi gọi thủ tục đệ quy:\par\medskip
+
+\par\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[caption={Thủ tục DPLL đệ quy (rút gọn từ \texttt{solver/dpll.py}).}]
+DPLL(F, A):
+    if time_elapsed > timeout: raise SolverTimeoutError
+    F, A, conflict = unit_propagate(F, A)   # propagations += 1 per forced literal
+    if conflict: return UNSAT               # some clause became empty
+    if use_pure_literal: F, A = pure_literal_eliminate(F, A)
+    if F is empty:
+        set every unassigned variable to False
+        return SAT(A)                       # complete assignment
+    v, first = select_branch_variable(F)    # FIXED_ORDER or JEROSLOW_WANG
+    decisions += 1
+    r = DPLL(F, A + {v: first})
+    if r is SAT: return r
+    backtracks += 1
+    return DPLL(F, A + {v: not first})
+\end{lstlisting}
+\end{minipage}\par\medskip
+
+Đối chiếu với sáu yêu cầu tối thiểu của mục 4.3:
+\begin{enumerate}
+\item \textbf{Lan truyền đơn vị:} lặp tìm mệnh đề còn một literal, gán literal đó đúng rồi rút gọn công thức, cho đến khi hết mệnh đề đơn hoặc gặp xung đột.
+\item \textbf{Phát hiện xung đột:} khi rút gọn, nếu một mệnh đề bị gạch hết literal thì nhánh hiện tại UNSAT.
+\item \textbf{Chọn biến tất định:} \texttt{FIXED\_ORDER} chọn biến có số nhỏ nhất còn xuất hiện, thử True trước. \texttt{JEROSLOW\_WANG}~\cite{jw1990} tính điểm $J(l)=\sum_{c\ni l}2^{-|c|}$ cho từng literal, chọn biến có $J(v)+J(\neg v)$ lớn nhất (hòa thì lấy số nhỏ hơn) và thử dấu có điểm cao hơn trước; mệnh đề ngắn được ưu tiên vì gần gây ra lan truyền hoặc xung đột.
+\item \textbf{Đệ quy và quay lui:} mỗi nhánh làm việc trên bản sao phép gán, nên quay lui không cần hoàn tác.
+\item \textbf{Kết quả:} SAT kèm phép gán \emph{đầy đủ} cho mọi biến (biến tự do được gán False), hoặc UNSAT.
+\item \textbf{Thống kê:} \texttt{decisions} tăng mỗi điểm rẽ nhánh, \texttt{backtracks} tăng khi nhánh đầu thất bại, \texttt{propagations} tăng mỗi literal bị ép, thời gian đo bằng \texttt{time.perf\_counter()}.
+\end{enumerate}
+Khử literal thuần là tùy chọn và chỉ bật trong cấu hình thứ tư của thực nghiệm. Ba phép thử trong \tep{test_dpll.py} kiểm tra ví dụ ở trang 4 của đề, bài toán chuồng bồ câu PHP(4,3) (UNSAT, bắt buộc phải quay lui) và việc gán đủ biến tự do; hai phép thử khác kiểm tra lỗi hết thời gian và khử literal thuần.
+
+\subsection{Phân loại bằng phản chứng}
+Một mô hình thỏa $KB_t$ chỉ là một khả năng; một kết luận hợp lệ phải đúng trong \emph{mọi} mô hình. Với ô chưa giải $i$:
+\begin{align*}
+KB_t \models C_i &\iff KB_t \wedge \neg C_i \text{ là UNSAT},\\
+KB_t \models \neg C_i &\iff KB_t \wedge C_i \text{ là UNSAT}.
+\end{align*}
+Hàm \texttt{classify\_single\_cell} chạy hai truy vấn $Q_1 = KB_t\wedge\neg C_i$ và $Q_2 = KB_t\wedge C_i$ (truyền dưới dạng giả định cho DPLL): cả hai UNSAT thì \texttt{INCONSISTENT}; chỉ $Q_1$ UNSAT thì \texttt{CRIMINAL}; chỉ $Q_2$ UNSAT thì \texttt{INNOCENT}; cả hai SAT thì \texttt{UNKNOWN}. Với ví dụ trong đề, $KB=(C_A\vee C_B)\wedge(\neg C_A\vee C_B)$: thêm $\neg C_B$ thì lan truyền cho $C_A$ từ mệnh đề đầu và $\neg C_A$ từ mệnh đề sau, xung đột, nên $B$ là Tội phạm; còn $KB\wedge C_A$ và $KB\wedge\neg C_A$ đều thỏa được nên $A$ là \texttt{UNKNOWN}.
+
+\subsection{Vòng suy diễn của agent}
+Hàm \texttt{classify\_all\_unresolved} phân loại mọi ô úp ở bước $t$:
+\begin{enumerate}
+\item Truy vấn 0: giải $KB_t$. Nếu UNSAT thì trả \texttt{INCONSISTENT}; nếu không còn ô úp thì trả \texttt{SOLVED}.
+\item Với từng ô úp theo thứ tự hàng: hỏi $KB_t\wedge\neg C_i$; nếu UNSAT thì \texttt{CRIMINAL} và bỏ qua truy vấn thứ hai. Ngược lại hỏi $KB_t\wedge C_i$: UNSAT thì \texttt{INNOCENT}, SAT thì \texttt{UNKNOWN}. Mỗi ô tốn 1--2 truy vấn.
+\item Nếu không có ô nào bị ép thì trả \texttt{STUCK}, ngược lại \texttt{IN\_PROGRESS}.
+\end{enumerate}
+Hàm \texttt{step} chọn \emph{ô bị ép đầu tiên theo thứ tự hàng} (đúng gợi ý ``choose deterministically, such as in row-major order'' của đề) và gửi kết luận qua \texttt{engine.submit\_verdict}. Agent chỉ giao tiếp với engine qua hai hàm \texttt{get\_public\_state} và \texttt{submit\_verdict}. Hàm \texttt{solve} lặp đến khi gặp \texttt{SOLVED}, \texttt{STUCK}, \texttt{INCONSISTENT} hoặc hết thời gian; hết thời gian được ghi thành \texttt{STUCK} kèm cờ \texttt{timed\_out}, không bị ẩn khỏi kết quả.
+
+Mỗi bước tạo một \texttt{DeductionStepTrace} gồm: số bước, mã các manh mối đang hoạt động, số biến chính/biến phụ/mệnh đề, danh sách truy vấn SAT (nhãn như $KB_t\wedge\neg C_{B1}$, kết quả, thống kê), phân loại của mọi ô, ô được chọn, kết luận, manh mối mới lộ và trạng thái kết thúc. Đây là đủ các trường mục 4.4 yêu cầu.
+
+\emph{Đợt lật thẻ} (reveal wave) được đếm như sau: giữ tập các ô bị ép ở đầu đợt hiện tại; nếu ô được chọn ở bước sau không thuộc tập đó thì nó chỉ bị ép nhờ manh mối mới, nên mở một đợt mới. Số đợt vì vậy đo độ sâu của chuỗi suy luận, còn số bước đo số thẻ được lật.
+
+Mỗi bước xây lại $KB_t$ và phân loại lại từ đầu, không dùng lại kết quả bước trước. Cách này tốn thêm truy vấn nhưng đơn giản và chắc chắn đúng, vì một manh mối mới có thể làm thêm ô bị ép.
+
+\subsection{Cắt tỉa theo mô hình mẫu (witness pruning)}
+Mỗi lần DPLL trả SAT, phép gán đầy đủ là một \emph{bằng chứng}: nếu mô hình $M\models KB_t$ có $M(C_j)=\text{True}$ thì $KB_t\wedge C_j$ chắc chắn thỏa được. Ở chế độ cắt tỉa, agent lưu hai tập $T$ (ô đã thấy True) và $F$ (ô đã thấy False) từ mô hình của truy vấn 0 và mọi truy vấn SAT sau đó. Ô thuộc cả $T$ và $F$ được kết luận \texttt{UNKNOWN} mà không cần truy vấn; ô chỉ thuộc $T$ chỉ cần hỏi $KB_t\wedge\neg C_j$; ô chỉ thuộc $F$ chỉ cần hỏi $KB_t\wedge C_j$.
+
+\paragraph{Mệnh đề.} Nếu $KB_t$ thỏa được, phân loại có cắt tỉa trùng với phân loại đầy đủ hai truy vấn.
+\textit{Chứng minh.} Mô hình $M_0$ của truy vấn 0 gán $C_i$ True hoặc False, nên mọi ô thuộc ít nhất một trong hai tập. Nếu $i\in T\cap F$ thì có mô hình làm $C_i$ đúng và mô hình làm $C_i$ sai, cả $KB_t\wedge C_i$ và $KB_t\wedge\neg C_i$ đều thỏa được, nên $i$ là \texttt{UNKNOWN}, đúng như phân loại đầy đủ. Nếu $i\in T\setminus F$ thì $KB_t\wedge C_i$ đã biết là thỏa được; truy vấn còn lại $KB_t\wedge\neg C_i$ UNSAT khi và chỉ khi $KB_t\models C_i$, nếu SAT thì nó cho thêm một mô hình chứng tỏ \texttt{UNKNOWN}. Trường hợp $i\in F\setminus T$ đối xứng. $\square$
+
+\subsection{Kiểm tra nghiệm duy nhất}
+Kiểm tra này độc lập với vòng suy diễn và dùng \emph{toàn bộ} manh mối, nên chỉ \texttt{GameEngine} gọi:
+\begin{enumerate}
+\item Mã hóa mọi manh mối (kể cả chưa lật) cùng trạng thái các thẻ mở đầu thành $KB_{\text{full}}$, giải lần 1. UNSAT thì đề không nhất quán.
+\item Nếu SAT với mô hình $M^*$, thêm \emph{mệnh đề chặn chỉ trên biến chính} $\bigvee_{i=1}^{N^2}\ell_i$ với $\ell_i=\neg C_i$ nếu $M^*(C_i)$ đúng và $\ell_i=C_i$ nếu ngược lại, rồi giải lần 2.
+\item Lần 2 UNSAT thì nghiệm duy nhất; SAT thì có nghiệm khác, chương trình trả về các ô khác nhau.
+\end{enumerate}
+\paragraph{Mệnh đề.} Lần 2 UNSAT khi và chỉ khi $M^*$ thu hẹp trên biến chính là phép gán Tội phạm/Vô tội duy nhất. \textit{Chứng minh.} Một mô hình $(C',A')$ của $KB_{\text{full}}$ thỏa mệnh đề chặn khi và chỉ khi $C'$ khác $M^*|_C$ ở ít nhất một biến chính. Vì biến phụ $A$ không nằm trong mệnh đề chặn, các mô hình chỉ khác $M^*$ ở biến phụ (cùng một phương án Tội phạm/Vô tội) đều vi phạm mệnh đề chặn và không gây báo nhầm ``có nghiệm thứ hai''. Nếu chặn cả biến phụ thì một manh mối liên thông hay chẵn lẻ có thể có nhiều cách gán biến phụ cho cùng một phương án và bị báo sai là không duy nhất. $\square$
+
+\subsection{Gợi ý bằng tập manh mối tối thiểu}
+\texttt{HintEngine} chỉ nhận \texttt{PublicGameState}. Nó chạy phân loại (có cắt tỉa), chọn ô bị ép đầu tiên theo thứ tự hàng (cũng là ô agent sẽ đi), rồi tìm tập lý do bằng phép xóa (deletion-based MUS~\cite{marques2010}): lần lượt thử bỏ từng manh mối đang lật; nếu phần còn lại hợp với phủ định của kết luận vẫn UNSAT thì manh mối đó không cần và bị bỏ hẳn, ngược lại giữ lại. Sau đó làm tương tự với các trạng thái đã chứng minh. Giao diện tô sáng ô mục tiêu và các thẻ trong tập kết quả.
+
+\paragraph{Mệnh đề.} Tập $\mathcal{C}^*$ thu được vẫn suy ra kết luận và bỏ thêm bất kỳ phần tử nào cũng mất khả năng suy ra. \textit{Chứng minh.} Bất biến vòng lặp: tập làm việc $\mathcal{C}$ luôn thỏa $\mathrm{CNF}(\mathcal{C})\wedge\neg L$ UNSAT, vì một phần tử chỉ bị bỏ khi điều này vẫn đúng. Giả sử bỏ $c\in\mathcal{C}^*$ mà vẫn UNSAT. Lúc xét $c$, tập làm việc $\mathcal{C}_c\supseteq\mathcal{C}^*$, và $\mathcal{C}_c\setminus\{c\}$ hợp $\neg L$ là SAT với mô hình $M$ nào đó (nên $c$ mới được giữ). Vì $\mathcal{C}^*\setminus\{c\}\subseteq\mathcal{C}_c\setminus\{c\}$, $M$ cũng thỏa $(\mathcal{C}^*\setminus\{c\})\wedge\neg L$, mâu thuẫn. $\square$
+Tập này là tối thiểu theo nghĩa \emph{minimal} (không bỏ thêm được), không bảo đảm nhỏ nhất tuyệt đối (\emph{minimum}).
+
+\subsection{Ví dụ chạy tay trên màn hướng dẫn}
+Màn \tep{3x3_01_core_intro} mở đầu với Abel (\texttt{A1}) Vô tội và manh mối EXACTLY$(2,\text{hàng 1})$. Bảng~\ref{tab:trace} lấy từ trace thật của agent (cấu hình cơ sở: tổ hợp, thứ tự cố định).
+
+\begin{table}[H]
+\centering\footnotesize\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}\arrayrulecolor{black!25}
+\begin{tabularx}{\textwidth}{|c|c|>{\raggedright\arraybackslash}p{2.1cm}|>{\raggedright\arraybackslash}p{2.3cm}|c|Y|}
+\hline
+\rowcolor{blue!12}
+$t$ & \textbf{Mệnh đề} & \textbf{Ô bị ép} & \textbf{Kết luận} & \textbf{SAT} & \textbf{Manh mối mới lộ} \\
+\hline
+1 & 5 & B1, C1 & B1 Tội phạm & 15 & B1: DIFFERENT(B1, A2) \\
+2 & 8 & C1, A2 & C1 Tội phạm & 14 & C1: EXACTLY(1, cột C) \\
+3 & 13 & A2, C2, C3 & A2 Vô tội & 13 & A2: EXACTLY(1, hàng 2) \\
+4 & 18 & B2, C2, C3 & B2 Tội phạm & 10 & B2: AT\_LEAST(3, hàng xóm của B2) \\
+5 & 47 & C2, C3 & C2 Vô tội & 9 & C2: SAME(B2, A3) \\
+6 & 50 & A3, C3 & A3 Tội phạm & 6 & A3: AT\_MOST(1, hàng 3) \\
+7 & 54 & B3, C3 & B3 Vô tội & 5 & B3: NO(\{B3, C3\}) \\
+8 & 57 & C3 & C3 Vô tội & 3 & C3: DIFFERENT(A3, C3) \\
+\hline
+\end{tabularx}
+\caption{Trace của màn hướng dẫn: số mệnh đề của $KB_{t-1}$ trước khi chọn, tập ô bị ép, kết luận, số truy vấn SAT trong bước và manh mối được lật.}
+\label{tab:trace}
+\end{table}
+
+Một số bước đáng chú ý:
+\begin{itemize}
+\item \textbf{Bước 1.} $KB_0$ có 5 mệnh đề (Ví dụ 1). Thêm giả định $\neg C_{B1}$: lan truyền cho $\neg C_{A1}$, $\neg C_{B1}$, khi đó $(C_{A1}\vee C_{B1})$ rỗng nên UNSAT, vậy B1 là Tội phạm. C1 tương tự. A2 chưa xuất hiện trong $KB_0$ nên cả hai truy vấn đều SAT. Số truy vấn là $1 + 1 + 1 + 6\times2 = 15$ (truy vấn 0, mỗi ô bị ép tốn 1, sáu ô \texttt{UNKNOWN} tốn 2).
+\item \textbf{Bước 3.} Từ $C_{B1}$ và DIFFERENT(B1, A2) suy ra $\neg C_{A2}$; từ EXACTLY(1, cột C) và $C_{C1}$ suy ra $\neg C_{C2}$, $\neg C_{C3}$. C3 bị ép từ đây nhưng chỉ được chọn ở bước 8 vì luôn có ô bị ép đứng trước nó theo thứ tự hàng.
+\item \textbf{Bước 4.} Hàng 2 có đúng 1 Tội phạm, A2 và C2 Vô tội, nên B2 là Tội phạm.
+\item \textbf{Bước 5.} Số mệnh đề tăng từ 18 lên 47 vì AT\_LEAST(3) trên 8 hàng xóm sinh $\binom{8}{6}=28$ mệnh đề, cộng mệnh đề đơn của B2.
+\end{itemize}
+Kết quả: \texttt{SOLVED} sau 8 bước, 5 đợt (\{B1, C1\}, \{A2\}, \{B2, C2\}, \{A3\}, \{B3, C3\}), 75 truy vấn SAT, 3 quyết định, 449 lần lan truyền, 0 lần quay lui; $KB$ cuối có 60 mệnh đề. Kiểm tra duy nhất trên toàn bộ manh mối của màn này dùng 9 biến chính, 0 biến phụ, 52 mệnh đề và cho kết quả duy nhất.
+
+% =====================================================================
+\section{Trò chơi và giao diện}
+\subsection{Giao diện và các chức năng bắt buộc}
+Giao diện là ứng dụng web Flask chạy cục bộ (\tep{python main.py}, mặc định cổng 5050), song ngữ Việt/Anh, có giao diện sáng và tối. Bảng~\ref{tab:gui} đối chiếu yêu cầu mục 4.1 với chức năng.
+
+\begin{table}[H]
+\bangdau
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash\bfseries}p{4.3cm}|Y|}
+\hline
+\rowcolor{blue!12}
+Yêu cầu & \textbf{Cách đáp ứng} \\
+\hline
+Hiển thị lưới, tọa độ, tên, nghề, trạng thái, manh mối, thẻ úp & Tiêu đề cột A, B, \dots{} và hàng 1, 2, \dots; mỗi thẻ có tọa độ, chân dung theo nghề, tên, nghề; thẻ đã lật có viền xanh (Vô tội) hoặc đỏ (Tội phạm) và hiện manh mối. \\
+\hline
+Gọi Tội phạm/Vô tội & Hai nút trên mỗi thẻ úp; API \texttt{POST /api/verdict}. \\
+\hline
+Chấp nhận và lật thẻ & \texttt{ACCEPTED}: thẻ lật, đổi màu, hiện manh mối mới; nước đi ghi vào lịch sử với nhãn tự chọn. \\
+\hline
+Từ chối, phân biệt hai lý do & Thanh trạng thái báo \texttt{NOT\_PROVABLE} hoặc \texttt{CONTRADICTED}, thẻ rung, không lộ manh mối; đếm số lần kết luận sai. \\
+\hline
+Tô sáng vùng của manh mối & Bấm thẻ đã lật để tô các ô được nhắc tới; manh mối so sánh tô vùng thứ hai bằng màu khác. \\
+\hline
+Load, Restart, Hint, Auto Solve & Danh sách 19 màn, tải JSON tự tạo, sinh màn ngẫu nhiên $3\times3$/$4\times4$; Chơi lại; Gợi ý (MUS); Giải 1 bước và Tự động giải với 4 tốc độ. \\
+\hline
+Thêm (phục vụ phân tích) & Soi CNF của $KB_t$ (theo thẻ, bảng biến, DIMACS, tải \texttt{.cnf}); So sánh DPLL trên bản sao của màn; Kiểm tra duy nhất; số liệu $KB_t$ và DPLL; xuất trace JSON/Markdown. \\
+\hline
+\end{tabularx}
+\caption{Đối chiếu yêu cầu giao diện của đề.}
+\label{tab:gui}
+\end{table}
+
+\chenhinh{figures/ui/ui_start.png}{Màn hướng dẫn khi mới mở: chỉ Abel (A1) đã lật. Bên phải là cấu hình bộ giải, số liệu $KB_t$ (9 biến, 5 mệnh đề) và lịch sử suy diễn.}{fig:ui-start}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/ui/ui_not_provable.png}\hfill
+\includegraphics[width=0.49\textwidth]{figures/ui/ui_contradicted.png}
+\caption{Hai kiểu từ chối. Trái: gọi Eliza (B2) là Tội phạm bị \texttt{NOT\_PROVABLE} dù Eliza đúng là Tội phạm, vì lúc này chưa chứng minh được. Phải: gọi Bea (B1) là Vô tội bị \texttt{CONTRADICTED} vì $KB_0\models C_{B1}$.}
+\label{fig:ui-reject}
+\end{figure}
+
+\chenhinh{figures/ui/ui_hint.png}{Gợi ý sau khi lật B1: ô mục tiêu là Clara (C1) và lý do chỉ cần manh mối của Abel (A1) cùng trạng thái Vô tội của Abel; manh mối mới của Bea không cần dùng. Lịch sử ghi nước đi tự chọn của người chơi.}{fig:ui-hint}
+
+\chenhinh{figures/ui/ui_cnf_inspector.png}{Cửa sổ Soi CNF ở bước $t=1$: mệnh đề đơn cho các ô đã chứng minh, 4 mệnh đề của EXACTLY(2, hàng 1) và 2 mệnh đề của DIFFERENT(B1, A2); tổng 8 mệnh đề, khớp Bảng~\ref{tab:trace}.}{fig:ui-cnf}
+
+\chenhinh{figures/ui/ui_solved.png}{Sau khi tự động giải: banner hoàn thành và lịch sử từng bước, mỗi bước có số mệnh đề, số truy vấn SAT, manh mối mới và danh sách truy vấn phản chứng có thể mở ra.}{fig:ui-solved}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/ui/ui_stuck.png}\hfill
+\includegraphics[width=0.49\textwidth]{figures/ui/ui_inconsistent.png}
+\caption{Hai trạng thái kết thúc khác. Trái: \texttt{3x3\_04} dừng ở \texttt{STUCK} sau khi lật B1, C1 vì không còn ô nào bị ép (agent không đoán). Phải: \texttt{3x3\_05} có hai thẻ mở đầu mâu thuẫn, mọi kết luận nhận \texttt{INCONSISTENT\_KB}.}
+\label{fig:ui-terminal}
+\end{figure}
+
+\chenhinh{figures/ui/ui_compare.png}{So sánh DPLL trên màn \texttt{4x4\_06}: chạy ba cấu hình trên bản sao của màn, bàn đang chơi không đổi. Kiểm tra duy nhất cho 1\,101 mệnh đề, 2 lần gọi SAT.}{fig:ui-compare}
+
+\chenhinh[0.8\textwidth]{figures/ui/ui_dark_5x5.png}{Giao diện tối trên màn $5\times5$ tái hiện Hình 1 của đề, sau 8 bước: manh mối ghép (AND, OR, IMPLIES), liên thông và so sánh hai hàng; $KB_t$ có 25 biến chính, 34 biến phụ và 682 mệnh đề.}{fig:ui-dark}
+
+\chenhinh{figures/ui/ui_english.png}{Giao diện tiếng Anh trên màn $4\times4$ có manh mối so sánh hai hàng (``more criminals in row 2 than in row 4'').}{fig:ui-en}
+
+\subsection{Bộ màn chơi}
+Bộ dữ liệu có 19 màn trong \tep{Source/puzzles/}: 6 màn $3\times3$, 7 màn $4\times4$ và 6 màn $5\times5$. Script \tep{engine/build_dataset.py} tạo lại toàn bộ: màn hướng dẫn viết tay; các màn sinh bằng \texttt{PuzzleGenerator} với seed cố định; các màn ``đan xen'' (coupled) và màn tái hiện Hình 1 viết tay; hai màn chẩn đoán. Sau khi tạo, script chạy agent trên từng màn và khẳng định trạng thái kết thúc mong đợi.
+
+\begin{table}[H]
+\centering\footnotesize\renewcommand{\arraystretch}{1.25}\setlength{\tabcolsep}{4pt}\arrayrulecolor{black!25}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash\scriptsize}p{5.0cm}|>{\raggedright\arraybackslash}p{2.0cm}|c|Y|}
+\hline
+\rowcolor{blue!12}
+\textbf{Màn} & \textbf{Nhóm} & \textbf{Mở} & \textbf{Mẫu manh mối / vùng mở rộng} \\
+\hline
+\texttt{3x3\_01\_core\_intro} & Dễ & 1 & 6 mẫu lõi \\
+\texttt{3x3\_02\_neighbors\_chain} & Trung bình & 2 & lõi, chuỗi hàng xóm \\
+\texttt{3x3\_03\_extensions\_mix} & Khó & 2 & giao, hàng xóm chung, tia \\
+\texttt{3x3\_04\_ambiguous\_case} & Chẩn đoán & 1 & cố ý thiếu dữ kiện \\
+\texttt{3x3\_05\_inconsistent\_case} & Chẩn đoán & 2 & cố ý mâu thuẫn \\
+\texttt{3x3\_06\_compound\_connected} & Khó & 1 & ghép, liên thông, FACT \\
+\texttt{4x4\_01\_core\_patrol} & Dễ & 3 & lõi \\
+\texttt{4x4\_02\_core\_precinct} & Trung bình & 2 & lõi \\
+\texttt{4x4\_03\_ext\_intersections} & Trung bình & 2 & chẵn lẻ, giao, nghề, tia \\
+\texttt{4x4\_04\_ext\_professions} & Khó & 1 & chẵn lẻ, nghề, hàng xóm chung \\
+\texttt{4x4\_05\_ext\_deep\_chain} & Khó & 2 & so sánh hai vùng, chẵn lẻ \\
+\texttt{4x4\_06\_coupled\_crucible} & Đan xen & 5 & viền ngoài, đếm người Vô tội \\
+\texttt{4x4\_07\_coupled\_parity\_matrix} & Đan xen & 5 & so sánh hai vùng, chẵn lẻ \\
+\texttt{5x5\_01\_core\_metropolis} & Tải lớn & 3 & lõi \\
+\texttt{5x5\_02\_ext\_grand\_inquest} & Tải lớn & 2 & viền, góc, giao, nghề, chẵn lẻ \\
+\texttt{5x5\_03\_single\_seed\_stress} & Tải lớn & 1 & tia, giao, nghề, chẵn lẻ \\
+\texttt{5x5\_04\_coupled\_labyrinth} & Đan xen & 5 & so sánh, góc, chẵn lẻ \\
+\texttt{5x5\_05\_coupled\_fortress} & Đan xen & 5 & góc, chẵn lẻ \\
+\texttt{5x5\_06\_figure1\_showcase} & Tái hiện Hình 1 & 4 & ghép, liên thông, EQUAL, chẵn lẻ \\
+\hline
+\end{tabularx}
+\caption{Bộ 19 màn; cột ``Mở'' là số thẻ lật sẵn.}
+\label{tab:bo-man}
+\end{table}
+
+Tính cả manh mối con trong manh mối ghép, bộ màn dùng EXACTLY 96 lần, AT\_MOST 59, AT\_LEAST 55, DIFFERENT 28, SAME 27, PARITY 20, NO 15, COMPOUND 10, FACT 9, CONNECTED 5, MORE\_CRIMINALS 3 và EQUAL\_CRIMINALS 2 lần. Mọi vùng nâng cao đều xuất hiện ít nhất một lần trừ \texttt{BETWEEN}; vùng này được kiểm tra bằng phép thử trong \tep{test_regions_clues.py}.
+
+\subsection{Đọc đề, kiểm tra và sinh đề}
+\texttt{PuzzleLoader} từ chối file JSON nếu: tọa độ hoặc trạng thái không hợp lệ; lưới thiếu hoặc trùng ô; tên không theo thứ tự chữ cái theo hàng; mã manh mối trùng; một manh mối không qua \texttt{ClueValidator}; không có thẻ mở đầu; hoặc có manh mối \emph{sai} với đáp án ẩn (kiểm tra bằng \texttt{SemanticEvaluator}, chỉ màn chẩn đoán mâu thuẫn được miễn). Định dạng file và một file mẫu nằm trong \tep{docs/custom_puzzle_format.md} và \tep{docs/sample_custom_3x3.json}.
+
+\texttt{PuzzleGenerator} sinh đề không đoán mò: tạo đáp án ngẫu nhiên, lật vài thẻ; lặp lại việc lật ô bị ép nếu có, hoặc gắn cho một thẻ đã lật một manh mối \emph{đúng} sao cho có thêm ô bị ép. Phía tác giả đề được dùng đáp án; chỉ agent là không. Đề sinh ra phải qua ba lớp kiểm tra: mọi manh mối đúng, nghiệm duy nhất, và agent giải được đến \texttt{SOLVED}. Giao diện dùng bộ sinh này cho nút ``Tạo màn mới''.
+
+% =====================================================================
+\section{Thực nghiệm và phân tích}
+\label{sec:thuc-nghiem}
+\subsection{Thiết lập và cách tái lập}
+Bốn cấu hình được chạy trên cùng 19 màn, mỗi lượt giới hạn 25 giây:
+\begin{itemize}
+\item \texttt{1\_Comb\_Fixed}: mã hóa tổ hợp, chọn biến theo thứ tự cố định (cấu hình cơ sở);
+\item \texttt{2\_Seq\_Fixed}: bộ đếm Sinz, thứ tự cố định;
+\item \texttt{3\_Comb\_JW}: mã hóa tổ hợp, Jeroslow--Wang;
+\item \texttt{4\_Comb\_JW\_Pruned}: như cấu hình 3, thêm khử literal thuần và cắt tỉa theo mô hình mẫu.
+\end{itemize}
+Số liệu trong mục này được đo ngày \ngaykiemtra{} trên commit \phienban{}, máy Intel Core i5-12450HX, khoảng 20\,GB RAM, Windows 11, Python 3.12.6, bằng hàm \texttt{run\_all\_benchmarks} của \tep{experiments/run_benchmarks.py}. Với mỗi màn, chương trình ghi số biến chính và biến phụ (đỉnh), số mệnh đề (đỉnh), số lần gọi SAT, decisions, propagations, backtracks, số bước và số đợt, cùng thời gian. Thời gian chạy phụ thuộc máy và tải: bảng kết quả lưu trong repo (đo ngày 18/11) ghi tổng 10\,109\,ms cho cấu hình cơ sở, còn lần đo này là 5\,777\,ms; tuy vậy \emph{mọi cột tất định} (trạng thái, biến, mệnh đề, SAT, decisions, propagations, backtracks, bước, đợt) trùng khớp ở cả 76 dòng. Vì vậy chỉ nên so sánh thời gian giữa các cấu hình trong cùng một lần đo.
+
+\subsection{Kết quả chi tiết của cấu hình cơ sở}
+\begin{table}[H]
+\centering\scriptsize\renewcommand{\arraystretch}{1.2}\setlength{\tabcolsep}{3pt}\arrayrulecolor{black!25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|l|c|c|r|r|r|r|r|c|r|}
+\hline
+\rowcolor{blue!12}
+\textbf{Màn} & \textbf{Kết thúc} & \textbf{Biến} & \textbf{Mệnh đề} & \textbf{SAT} & \textbf{Dec.} & \textbf{Prop.} & \textbf{BT} & \textbf{Bước (đợt)} & \textbf{ms} \\
+\hline
+3x3\_01\_core\_intro & SOLVED & 9+0 & 60 & 75 & 3 & 449 & 0 & 8 (5) & 12,88 \\
+3x3\_02\_neighbors\_chain & SOLVED & 9+0 & 34 & 58 & 0 & 382 & 0 & 7 (3) & 9,61 \\
+3x3\_03\_extensions\_mix & SOLVED & 9+0 & 45 & 59 & 0 & 381 & 0 & 7 (4) & 12,58 \\
+3x3\_04\_ambiguous\_case & STUCK & 9+0 & 15 & 42 & 30 & 230 & 0 & 2 (1) & 3,88 \\
+3x3\_05\_inconsistent\_case & INCONSISTENT & 9+0 & 9 & 1 & 0 & 2 & 0 & 0 (0) & 0,37 \\
+3x3\_06\_compound\_connected & SOLVED & 9+54 & 256 & 71 & 236 & 1\,257 & 0 & 8 (3) & 92,50 \\
+4x4\_01\_core\_patrol & SOLVED & 16+0 & 186 & 170 & 24 & 1\,957 & 0 & 13 (5) & 86,26 \\
+4x4\_02\_core\_precinct & SOLVED & 16+0 & 205 & 200 & 136 & 1\,980 & 0 & 14 (6) & 92,59 \\
+4x4\_03\_ext\_intersections & SOLVED & 16+5 & 157 & 191 & 10 & 2\,079 & 0 & 14 (6) & 41,81 \\
+4x4\_04\_ext\_professions & SOLVED & 16+4 & 213 & 232 & 0 & 2\,387 & 0 & 15 (9) & 86,65 \\
+4x4\_05\_ext\_deep\_chain & SOLVED & 16+8 & 182 & 214 & 172 & 2\,693 & 0 & 14 (6) & 143,72 \\
+4x4\_06\_coupled\_crucible & SOLVED & 16+0 & 1\,112 & 136 & 420 & 2\,081 & 109 & 11 (7) & 114,39 \\
+4x4\_07\_coupled\_parity\_matrix & SOLVED & 16+10 & 178 & 136 & 597 & 2\,898 & 192 & 11 (8) & 104,96 \\
+5x5\_01\_core\_metropolis & SOLVED & 25+0 & 448 & 446 & 230 & 6\,667 & 0 & 22 (6) & 647,84 \\
+5x5\_02\_ext\_grand\_inquest & SOLVED & 25+15 & 407 & 542 & 205 & 7\,667 & 6 & 23 (10) & 346,35 \\
+5x5\_03\_single\_seed\_stress & SOLVED & 25+16 & 281 & 575 & 200 & 8\,344 & 0 & 24 (10) & 260,98 \\
+5x5\_04\_coupled\_labyrinth & SOLVED & 25+8 & 458 & 417 & 1\,410 & 6\,806 & 282 & 20 (10) & 439,35 \\
+5x5\_05\_coupled\_fortress & SOLVED & 25+3 & 288 & 417 & 1\,821 & 7\,817 & 645 & 20 (11) & 911,83 \\
+5x5\_06\_figure1\_showcase & SOLVED & 25+42 & 1\,206 & 431 & 1\,215 & 12\,302 & 17 & 21 (3) & 2\,372,24 \\
+\hline
+\end{tabular}}
+\caption{Cấu hình \texttt{1\_Comb\_Fixed} trên 19 màn. ``Biến'' là biến chính + biến phụ (đỉnh); ``Mệnh đề'' là số mệnh đề đỉnh; ms là thời gian thực của toàn bộ lời giải.}
+\label{tab:chi-tiet}
+\end{table}
+
+\subsection{So sánh bốn cấu hình}
+Bảng~\ref{tab:tong-hop} tổng hợp trên 17 màn giải được (hai màn chẩn đoán được tách riêng ở Mục~\ref{sec:that-bai}). Cả bốn cấu hình cho cùng trạng thái kết thúc, cùng số bước và cùng số đợt trên mọi màn; khác biệt chỉ nằm ở chi phí.
+
+\begin{table}[H]
+\centering\footnotesize\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}\arrayrulecolor{black!25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|l|r|r|r|r|r|r|r|}
+\hline
+\rowcolor{blue!12}
+\textbf{Cấu hình} & \textbf{TB biến phụ} & \textbf{TB mệnh đề} & \textbf{SAT} & \textbf{Dec.} & \textbf{Prop.} & \textbf{BT} & \textbf{ms} \\
+\hline
+1\_Comb\_Fixed & 9,7 & 336,2 & 4\,370 & 6\,679 & 68\,147 & 1\,251 & 5\,776,53 \\
+2\_Seq\_Fixed & 165,2 & 392,6 & 4\,370 & 8\,299 & 359\,704 & 1\,251 & 27\,440,33 \\
+3\_Comb\_JW & 9,7 & 336,2 & 4\,370 & 7\,010 & 63\,883 & 274 & 5\,837,49 \\
+4\_Comb\_JW\_Pruned & 9,7 & 336,2 & 2\,380 & 2\,586 & 31\,958 & 272 & 3\,742,60 \\
+\hline
+\end{tabular}}
+\caption{Tổng hợp trên 17 màn giải được. ``TB'' là trung bình theo màn của giá trị đỉnh; các cột khác là tổng.}
+\label{tab:tong-hop}
+\end{table}
+
+\chenhinh[0.95\textwidth]{figures/bench/chart_sat_calls_and_decisions.png}{Tổng số lần gọi SAT và số quyết định của bốn cấu hình.}{fig:chart-sat}
+\chenhinh[0.95\textwidth]{figures/bench/chart_backtracks_coupled.png}{Số lần quay lui trên các màn có quay lui: thứ tự cố định, Jeroslow--Wang, và Jeroslow--Wang có cắt tỉa.}{fig:chart-bt}
+\chenhinh[0.95\textwidth]{figures/bench/chart_clauses_comb_vs_seq.png}{Số mệnh đề đỉnh theo màn: mã hóa tổ hợp và bộ đếm Sinz.}{fig:chart-cls}
+\chenhinh[0.85\textwidth]{figures/bench/chart_runtime_by_grid.png}{Thời gian giải theo kích thước lưới của bốn cấu hình.}{fig:chart-rt}
+
+\subsection{Phân tích kết quả}
+\subsubsection{Mã hóa đếm: tổ hợp so với Sinz}
+Hai cấu hình 1 và 2 cho cùng số truy vấn SAT (4\,370) và cùng số quay lui (1\,251) vì cùng chiến lược chọn biến trên các biến chính, nhưng Sinz cần trung bình 165,2 biến phụ so với 9,7, số mệnh đề đỉnh trung bình lớn hơn (392,6 so với 336,2), số lần lan truyền tăng khoảng 5,3 lần (359\,704 so với 68\,147) và tổng thời gian tăng khoảng 4,75 lần (27\,440 so với 5\,777\,ms). Nguyên nhân là phần lớn vùng trong Griductive nhỏ: hàng, cột có không quá 5 ô và hàng xóm không quá 8 ô, nên $\binom{n}{k+1}$ vẫn nhỏ trong khi mỗi manh mối Sinz thêm $(n-1)k$ biến phụ mà DPLL phải lan truyền qua.
+
+Ngoại lệ rõ nhất là \texttt{4x4\_06}: manh mối ``đúng 8 người Vô tội ở viền ngoài'' trên 12 ô cho 1\,012 mệnh đề tổ hợp, nên màn này có 1\,112 mệnh đề đỉnh ở cấu hình 1 nhưng chỉ 478 ở cấu hình 2 (Hình~\ref{fig:chart-cls}). Màn \texttt{5x5\_06} cũng gọn hơn với Sinz (933 so với 1\,206). Dù vậy Sinz vẫn chậm hơn trên cả hai màn, vì số lần lan truyền tăng nhiều hơn mức giảm số mệnh đề. Kết luận: với kích thước vùng của trò chơi này, mã hóa tổ hợp là lựa chọn mặc định hợp lý; Sinz chỉ đáng dùng khi vùng lớn và $k$ nằm giữa.
+
+\subsubsection{Chiến lược chọn biến}
+Trên các màn không có mệnh đề đơn ban đầu đủ mạnh (nhóm ``đan xen''), thứ tự cố định rẽ nhánh vào các biến ít ràng buộc ở đầu lưới rồi phải quay lui nhiều. Jeroslow--Wang ưu tiên biến nằm trong các mệnh đề ngắn, giảm tổng số lần quay lui từ 1\,251 xuống 274 ($-78{,}1\%$): \texttt{4x4\_06} từ 109 xuống 39, \texttt{4x4\_07} từ 192 xuống 25, \texttt{5x5\_04} từ 282 xuống 67, \texttt{5x5\_05} từ 645 xuống 143, và \texttt{5x5\_02}, \texttt{5x5\_06} về 0. Tuy nhiên tổng số quyết định lại tăng nhẹ (6\,679 lên 7\,010, $+5\%$) và tổng thời gian gần như không đổi (5\,777 so với 5\,837\,ms), vì mỗi lần rẽ nhánh Jeroslow--Wang phải tính điểm trên toàn bộ mệnh đề còn lại. Ích lợi của heuristic vì vậy tập trung ở các màn khó, nơi số quay lui chiếm ưu thế.
+
+\subsubsection{Cắt tỉa theo mô hình mẫu}
+Cấu hình 4 giữ nguyên mọi kết luận nhưng giảm số truy vấn SAT từ 4\,370 xuống 2\,380 ($-45{,}5\%$), số quyết định từ 7\,010 xuống 2\,586 ($-63{,}1\%$ so với cấu hình 3), số lần lan truyền khoảng một nửa (63\,883 xuống 31\,958) và thời gian từ 5\,837 xuống 3\,743\,ms ($-35{,}9\%$). Phần lớn ô ở mỗi bước là \texttt{UNKNOWN}; với phân loại đầy đủ mỗi ô như vậy tốn hai truy vấn, còn với cắt tỉa nhiều ô được kết luận \texttt{UNKNOWN} ngay từ các mô hình đã có. Số quay lui hầu như không đổi (274 xuống 272) vì cắt tỉa bỏ bớt truy vấn chứ không làm từng truy vấn dễ hơn. Mệnh đề ở Mục 4.4 bảo đảm sự tiết kiệm này không làm thay đổi kết luận, và thực nghiệm xác nhận cùng số bước, cùng trạng thái trên mọi màn.
+
+\subsubsection{Số bước và số đợt}
+Số bước luôn bằng số thẻ được lật, còn số đợt cho biết chuỗi suy luận sâu đến đâu. Màn \texttt{5x5\_06} có 21 bước nhưng chỉ 3 đợt: nhiều ô bị ép cùng lúc từ ít manh mối mạnh. Ngược lại \texttt{5x5\_05} cần 11 đợt cho 20 bước, tức các manh mối mới liên tục mở khóa ô tiếp theo. \texttt{4x4\_04} có 9 đợt cho 15 bước dù không cần quyết định nào: sâu về suy luận không đồng nghĩa khó với DPLL.
+
+\subsubsection{Chi phí theo kích thước}
+Thời gian tăng nhanh theo kích thước lưới vì cả số ô chưa giải (số truy vấn mỗi bước) lẫn kích thước $KB_t$ đều tăng. Màn tốn nhất là \texttt{5x5\_06} (2\,372\,ms ở cấu hình cơ sở) với 42 biến phụ từ manh mối liên thông và ghép cùng 1\,206 mệnh đề đỉnh; cắt tỉa giảm còn 1\,347\,ms.
+
+\subsection{Trường hợp thất bại, timeout và giới hạn của thực nghiệm}
+\label{sec:that-bai}
+\begin{itemize}
+\item \textbf{STUCK (\texttt{3x3\_04}):} agent lật B1 và C1 rồi dừng vì không còn ô nào bị ép (2 bước, 42 truy vấn). Đây là hành vi đúng: màn này có nhiều nghiệm và agent không đoán.
+\item \textbf{INCONSISTENT (\texttt{3x3\_05}):} hai thẻ mở đầu mâu thuẫn; truy vấn 0 trên $KB_0$ trả UNSAT ngay, chỉ 1 lần gọi SAT.
+\item \textbf{Timeout:} không có lượt nào trong 76 lượt chạm giới hạn 25 giây. Chương trình vẫn ghi timeout thành \texttt{STUCK} kèm cờ \texttt{timed\_out} thay vì bỏ khỏi kết quả, đúng yêu cầu của đề.
+\item \textbf{Giới hạn:} mỗi cấu hình chỉ chạy một lần nên thời gian chưa có khoảng tin cậy; bộ màn do nhóm tạo, trong đó các màn ``đan xen'' được thiết kế để buộc quay lui, nên mức giảm quay lui của Jeroslow--Wang không đại diện cho mọi đề Griductive.
+\end{itemize}
+
+\subsection{Kết quả kiểm thử tự động}
+\label{sec:kiem-thu}
+Lệnh \tep{python -m pytest tests -q} chạy 37 phép thử, tất cả đạt (khoảng 25--40 giây tùy máy).
+
+\begin{table}[H]
+\bangdau
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.6cm}|c|Y|}
+\hline
+\rowcolor{blue!12}
+\textbf{Tệp} & \textbf{Số test} & \textbf{Nội dung} \\
+\hline
+\teps{test_dpll.py} & 5 & Ví dụ trang 4 của đề; PHP(4,3) UNSAT có quay lui; gán đủ biến tự do; hết thời gian; khử literal thuần. \\
+\hline
+\teps{test_cnf_vs_semantic.py} & 4 & CNF so với bộ đánh giá ngữ nghĩa trên cả 512 phép gán cho mọi loại manh mối. \\
+\hline
+\teps{test_regions_clues.py} & 5 & Hàng, cột, hàng xóm (góc/cạnh/giữa), danh sách ô, các vùng mở rộng, bắt lỗi tham số. \\
+\hline
+\teps{test_agent_engine.py} & 4 & Tách engine/agent, \texttt{NOT\_PROVABLE}/\texttt{CONTRADICTED}, giải bằng cả hai kiểu mã hóa, gợi ý MUS, \texttt{STUCK}/\texttt{INCONSISTENT}, bộ sinh đề. \\
+\hline
+\teps{test_coupled_backtracking.py} & 2 & Màn đan xen buộc DPLL quay lui; Jeroslow--Wang giảm quay lui. \\
+\hline
+\teps{test_puzzle_loader.py} & 8 & Bộ đọc đề từ chối các file JSON sai. \\
+\hline
+\teps{test_gui_api.py} & 9 & Các API web; kiểm tra duy nhất không lộ đáp án; so sánh DPLL không đổi bàn chơi; sinh màn ngẫu nhiên; tải JSON tự tạo. \\
+\hline
+\end{tabularx}
+\caption{Bộ kiểm thử tại commit \phienban.}
+\label{tab:kiem-thu}
+\end{table}
+
+% =====================================================================
+\section{Phân công và quy trình làm việc}
+\subsection{Vai trò và phần việc}
+Bảng~\ref{tab:phan-cong} ghi các phần việc thể hiện trong lịch sử commit trên GitHub. Lịch sử commit không phản ánh đầy đủ phân công: phần lõi của hệ thống (mô hình, mã hóa CNF, DPLL, agent, bộ màn, benchmark) nằm trong một commit tích hợp ngày 18/11, và một số thành viên không đứng tên commit nào. Nhóm cần điền phân công thực tế trước khi nộp.
+
+\begin{table}[H]
+\bangdau
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash\bfseries}p{3.4cm}|Y|>{\raggedright\arraybackslash}p{4.4cm}|}
+\hline
+\rowcolor{blue!12}
+Thành viên & \textbf{Thể hiện trong lịch sử commit} & \textbf{Phân công thực tế} \\
+\hline
+\tvfour & Commit tích hợp toàn bộ hệ thống ban đầu (18/11); thiết kế lại giao diện ``Hồ sơ thám tử'', giao diện sáng/tối, nhạc nền, So sánh DPLL (23/11); sửa UTF-8 cho CLI; dọn tệp nháp; merge PR \#1. & \canbosung{phần phụ trách} \\
+\hline
+\tvfive & Phát hiện và sửa lỗi lộ đáp án ở \texttt{/api/uniqueness} kèm test (PR \#1); bộ tài liệu \tep{docs/} (chạy chương trình, luật chơi, kiến trúc, ôn vấn đáp); tích hợp các nhánh vào main; sửa hai lỗi giao diện; báo cáo này. & \canbosung{phần phụ trách} \\
+\hline
+\tvone & API sinh màn ngẫu nhiên và nút ``Tạo màn mới''; xuất trace JSON/Markdown; củng cố \texttt{PuzzleLoader} và kiểm tra đệ quy trong validator; 3 tệp kiểm thử mới (loader, DPLL, API); tài liệu định dạng màn tự tạo. & \canbosung{phần phụ trách} \\
+\hline
+\tvtwo & Không đứng tên commit trong repo. & \canbosung{phần phụ trách} \\
+\hline
+\tvthree & Không đứng tên commit trong repo. & \canbosung{phần phụ trách} \\
+\hline
+\end{tabularx}
+\caption{Phần việc theo lịch sử commit và phân công thực tế.}
+\label{tab:phan-cong}
+\end{table}
+
+\subsection{Quản lý phiên bản và tích hợp}
+Nhóm dùng quy ước trong \tep{branch_git.md}: nhánh đặt tên \texttt{<loại>/<thành viên>/<tính năng>} (\texttt{feat}, \texttt{fix}, \texttt{docs}, \texttt{perf}, \texttt{test}), commit theo dạng \texttt{<type>(<scope>): <mô tả>}, mỗi commit giải quyết một việc nhỏ, cập nhật nhánh theo main trước khi đẩy lên và mở Pull Request. Ví dụ: nhánh \nolinkurl{fix/kien/uniqueness-leak} (PR \#1) tách riêng commit sửa lỗi và commit thêm test; nhánh \nolinkurl{docs/kien/viva-guide} tách mỗi tài liệu một commit; nhánh của \tvone{} tách riêng commit tính năng và commit kiểm thử. Khi tích hợp, một xung đột kiểu sửa/xóa (main đã xóa tệp nháp mà nhánh tài liệu đang sửa) được giải quyết bằng cách giữ quyết định xóa và cập nhật các tham chiếu liên quan. Sau mỗi lần tích hợp, toàn bộ bộ kiểm thử được chạy lại trước khi đẩy lên main.
+
+\subsection{Đánh giá tiến độ}
+Mọi hạng mục bắt buộc của đề đã hoàn thành (Bảng~\ref{tab:pham-vi}); phần còn thiếu là link video và phần phân công, tỷ lệ hoàn thành do nhóm điền. Tỷ lệ hoàn thành của từng thành viên nằm trong Bảng~\ref{tab:danh-gia-thanh-vien}.
+
+% =====================================================================
+\section{Kết luận}
+\subsection{Kết quả đạt được}
+Đồ án đã xây dựng một hệ thống hoàn chỉnh từ ngôn ngữ manh mối đến trò chơi có giao diện: mã hóa CNF tự động cho 6 mẫu bắt buộc và 5 họ mở rộng, bộ giải DPLL tự viết với hai chiến lược chọn biến, agent suy diễn chỉ chấp nhận kết luận được chứng minh, kiểm tra nghiệm duy nhất và gợi ý có giải thích. Kiến trúc bảo đảm agent không thể đọc đáp án. 19 màn, 37 phép thử và 76 lượt thực nghiệm cho thấy hệ thống giải đúng mọi màn hợp lệ, dừng đúng ở màn thiếu dữ kiện và phát hiện đúng màn mâu thuẫn.
+
+\subsection{Những điều học được}
+\subsubsection{Thỏa được khác với suy ra}
+Một mô hình chỉ là một khả năng. Câu hỏi đúng của trò chơi là ``có mô hình nào làm kết luận sai không'', nên mọi quyết định đều quy về một truy vấn phản chứng. Thông báo \texttt{NOT\_PROVABLE} cho một lần đoán trúng là minh họa trực tiếp cho khác biệt này.
+
+\subsubsection{Biến phụ đòi hỏi cẩn thận}
+CNF có biến phụ biểu diễn một công thức có lượng từ tồn tại, nên không thể phủ định trực tiếp; mệnh đề chặn trong kiểm tra duy nhất cũng phải bỏ biến phụ ra. Cả hai lỗi này đều cho kết quả sai mà không gây lỗi chạy, chỉ phép thử đối chiếu với bộ đánh giá ngữ nghĩa mới phát hiện được.
+
+\subsubsection{Tối ưu phải đo trên dữ liệu thật}
+Bộ đếm Sinz có độ phức tạp tiệm cận tốt hơn nhưng chậm hơn trên trò chơi này; Jeroslow--Wang giảm mạnh quay lui nhưng không giảm tổng thời gian. Kết luận về hiệu năng chỉ có giá trị khi gắn với phân bố kích thước vùng và loại màn cụ thể.
+
+\subsubsection{Ranh giới bảo mật nằm ở dữ liệu ra}
+Tách lớp trong mã không đủ nếu API vẫn gửi đáp án ra ngoài. Lỗi ở \texttt{/api/uniqueness} cho thấy cần kiểm tra cả dữ liệu thực sự rời khỏi server, và nên có phép thử khẳng định điều đó.
+
+\subsection{Hạn chế hiện tại}
+\begin{itemize}
+\item Mỗi bước xây lại $KB_t$ và giải lại từ đầu; DPLL không học mệnh đề xung đột (không phải CDCL) và sao chép phép gán ở mỗi nhánh, nên chi phí tăng nhanh ở lưới $5\times5$.
+\item Phủ định của CONNECTED chưa được hỗ trợ, nên CONNECTED không được đứng ở vế trái của IMPLIES.
+\item Gợi ý trả về tập lý do tối thiểu theo nghĩa \emph{minimal}, không bảo đảm nhỏ nhất.
+\item Bộ sinh đề trên giao diện chỉ hỗ trợ $3\times3$ và $4\times4$.
+\item Thời gian trong thực nghiệm đo một lần, chưa lặp nhiều lần để có khoảng tin cậy.
+\end{itemize}
+
+\subsection{Hướng phát triển}
+Ưu tiên đầu tiên là giải tăng dần: giữ một bộ giải cho cả vòng suy diễn, thêm mệnh đề mới thay vì xây lại, và học mệnh đề xung đột theo kiểu CDCL. Tiếp theo là mã hóa đếm lai (chọn tổ hợp hoặc Sinz theo $\binom{n}{k+1}$ so với $nk$), mã hóa phủ định của liên thông, và đo thời gian nhiều lần với khoảng tin cậy.
+
+\subsection*{ĐÁNH GIÁ THÀNH VIÊN}
+\addcontentsline{toc}{subsection}{Đánh giá thành viên}
+Theo đề, điểm cá nhân bằng điểm nhóm nhân tỷ lệ hoàn thành; ví dụ điểm nhóm 9,0 và tỷ lệ 90\% cho điểm cá nhân 8,1.
+
+\begin{table}[H]
+\centering\footnotesize\renewcommand{\arraystretch}{1.4}\setlength{\tabcolsep}{4pt}\arrayrulecolor{black!25}
+\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}p{0.8cm}|>{\raggedright\arraybackslash}p{2.6cm}|>{\centering\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{2.2cm}|Y|>{\centering\arraybackslash}p{2.0cm}|}
+\hline
+\rowcolor{blue!12}
+\textbf{STT} & \textbf{Họ và tên} & \textbf{MSSV} & \textbf{Vai trò} & \textbf{Nhận xét} & \textbf{HT (\%)} \\
+\hline
+1 & Nguyễn Duy Đạt & 24122014 & \cbs & \cbs & \cbs \\
+\hline
+2 & Phạm Hoàng Hải Đăng & 24122030 & \cbs & \cbs & \cbs \\
+\hline
+3 & Nguyễn Đỗ Bảo Kiên & 24122039 & \cbs & \cbs & \cbs \\
+\hline
+4 & Trần Đình Tấn Phát & 24122046 & \cbs & \cbs & \cbs \\
+\hline
+5 & Nguyễn Hoàng Sang & 24122050 & \cbs & \cbs & \cbs \\
+\hline
+\end{tabularx}
+\caption{Đánh giá thành viên; HT là tỷ lệ hoàn thành công việc được giao.}
+\label{tab:danh-gia-thanh-vien}
+\end{table}
+
+% =====================================================================
+\clearpage
+\frontmatterheading{PHỤ LỤC}
+\phantomsection\addcontentsline{toc}{section}{PHỤ LỤC}
+\subsection*{A. Video demo}
+\phantomsection
+\addcontentsline{toc}{subsection}{A. Video demo}
+\renewcommand{\thesubsubsection}{A.\arabic{subsubsection}}\setcounter{subsubsection}{0}
+\renewcommand{\thetable}{A.\arabic{table}}\setcounter{table}{0}
+\renewcommand{\theHsubsubsection}{appendixA.\arabic{subsubsection}}
+\renewcommand{\theHtable}{appendixA.\arabic{table}}
+\label{app:video}
+\subsubsection{Liên kết và nội dung}
+Video demo (Google Drive, quyền ``Anyone with the link'', có thuyết minh hoặc phụ đề): \linkvideo. Theo đề, nhóm kiểm tra quyền truy cập bằng cửa sổ ẩn danh trước khi nộp và không dùng link YouTube.
+
+Nội dung đề xuất theo hai phần của mục 4.7:
+\begin{itemize}
+\item \textbf{Giao diện}: lưới, tọa độ, thẻ úp/lật, thanh trạng thái, bảng $KB_t$ và lịch sử; đổi ngôn ngữ và giao diện sáng/tối.
+\item \textbf{Chức năng}: chơi tay màn hướng dẫn (\texttt{NOT\_PROVABLE} ở B2, \texttt{CONTRADICTED} ở B1, rồi \texttt{ACCEPTED}); bấm thẻ để tô sáng vùng; Gợi ý; Soi CNF; Tự động giải; màn \texttt{STUCK} và \texttt{INCONSISTENT}; So sánh DPLL trên \texttt{4x4\_06}; Kiểm tra duy nhất trên màn $5\times5$.
+\end{itemize}
+
+\subsection*{B. Lệnh tái lập và dữ liệu}
+\phantomsection
+\addcontentsline{toc}{subsection}{B. Lệnh tái lập và dữ liệu}
+\renewcommand{\thesubsubsection}{B.\arabic{subsubsection}}\setcounter{subsubsection}{0}
+\renewcommand{\thetable}{B.\arabic{table}}\setcounter{table}{0}
+\renewcommand{\theHsubsubsection}{appendixB.\arabic{subsubsection}}
+\renewcommand{\theHtable}{appendixB.\arabic{table}}
+Các lệnh sau chạy trong thư mục \tep{Source/} với Python 3.10 trở lên:\par\medskip
+
+\par\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[caption={Cài đặt, chạy giao diện, giải bằng dòng lệnh, kiểm thử và thực nghiệm.}]
+pip install -r requirements.txt
+python main.py                      # GUI tai http://127.0.0.1:5050
+python main.py --port 8000 --no-browser
+python main.py --cli puzzles/3x3/3x3_01_core_intro.json
+python main.py --cli puzzles/5x5/5x5_03_single_seed_stress.json --encoding SEQUENTIAL --heuristic JEROSLOW_WANG --prune
+python -m pytest tests -q           # 37 tests
+python main.py --benchmark          # 19 puzzles x 4 configs -> experiments/results/
+\end{lstlisting}
+\end{minipage}\par\medskip
+{\sloppy Kết quả thực nghiệm được ghi vào thư mục \tep{experiments/results/}, gồm tệp \tep{benchmark_results.csv}, tệp \tep{benchmark_summary.md} và bốn biểu đồ PNG. Bộ màn có thể tạo lại bằng script \tep{engine/build_dataset.py}; script này ghi đè các tệp trong \tep{puzzles/}.\par}
+
+\subsection*{C. Khai báo hỗ trợ AI}
+\phantomsection
+\addcontentsline{toc}{subsection}{C. Khai báo hỗ trợ AI}
+\renewcommand{\thesubsubsection}{C.\arabic{subsubsection}}\setcounter{subsubsection}{0}
+\renewcommand{\thetable}{C.\arabic{table}}\setcounter{table}{0}
+\renewcommand{\theHsubsubsection}{appendixC.\arabic{subsubsection}}
+\renewcommand{\theHtable}{appendixC.\arabic{table}}
+\label{app:ai}
+\subsubsection{Công cụ đã sử dụng}
+\begin{itemize}
+\item \textbf{Claude Code} (Anthropic): trợ lý lập trình chạy trong VS Code trên máy của \tvfive{}, dùng từ 23/11 đến 28/11/2026. Công cụ đọc đề và mã nguồn, sửa tệp, chạy test, benchmark, git và trình duyệt headless theo yêu cầu bằng tiếng Việt.
+\item Giai đoạn xây dựng hệ thống ban đầu (commit 18/11) và thiết kế lại giao diện (23/11): bản nháp báo cáo trước đó ghi rằng công cụ AI được dùng để viết khung phép thử bảng chân trị, chỉnh CSS, dịch manh mối sang tiếng Việt và định dạng LaTeX. \canbosung{tên công cụ, người dùng, thời gian và phạm vi cụ thể}
+\end{itemize}
+
+\subsubsection{Phạm vi hỗ trợ của Claude Code}
+\begin{table}[H]
+\bangdau
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash\bfseries}p{2.6cm}|Y|>{\raggedright\arraybackslash}p{4.2cm}|}
+\hline
+\rowcolor{blue!12}
+Hạng mục & \textbf{AI đã làm} & \textbf{Phần của nhóm} \\
+\hline
+Rà soát dự án & Đọc đề và toàn bộ mã nguồn, đối chiếu từng yêu cầu, chỉ ra lỗi lộ đáp án ở \texttt{/api/uniqueness} và giới hạn của CONNECTED lồng nhau. & \tvfive{} chọn lỗi cần sửa. \\
+\hline
+Sửa lỗi & Viết \texttt{to\_public\_dict()} và phép thử không lộ đáp án; sửa nút ``Xóa nháp'' luôn hiện và nhãn kiểu mã hóa dễ hiểu nhầm. & \tvfive{} yêu cầu, kiểm tra trên giao diện. \\
+\hline
+Tài liệu & Soạn bốn tệp trong \tep{docs/} (chạy chương trình, luật chơi, kiến trúc từng hàm, ôn vấn đáp). & Đọc lại, dùng để ôn vấn đáp. \\
+\hline
+Git & Tạo nhánh và commit theo \tep{branch_git.md}, giải quyết xung đột khi merge, chạy lại test trước khi đẩy lên. & \tvfive{} quyết định merge vào main. \\
+\hline
+Báo cáo & Chạy lại benchmark, chụp ảnh giao diện bằng trình duyệt headless, soạn báo cáo LaTeX này theo khuôn báo cáo Project 1. & \canbosung{người rà soát nội dung và số liệu} \\
+\hline
+\end{tabularx}
+\caption{Phạm vi hỗ trợ của Claude Code và phần việc của nhóm.}
+\label{tab:pham-vi-ai}
+\end{table}
+
+\subsubsection{Một số prompt tiêu biểu}
+Các prompt dưới đây trích nguyên văn từ phiên Claude Code của \tvfive{}.
+\begin{enumerate}[leftmargin=*]
+\item \textbf{23/11.} \textit{``Hiện tại đã có Lab2 cho project 2 rồi đó bạn đọc trước AI - Project 2.pdf để hiểu rõ project trước sau đó xem qua CSAI\_Group9\_Lab02 là phần project mà nhóm tôi đã làm!''}\\
+Kết quả: bản rà soát đối chiếu từng mục của đề, nêu lỗi lộ đáp án và một số chỗ số liệu chưa khớp.
+\item \textbf{23/11.} \textit{``Nên sửa lỗi 2. API uniqueness làm lộ đáp án trước sau đó hướng dẫn tôi cách chạy game để tôi xem game có giao diện như nào! Viết thêm các file docs hướng dẫn cách chạy game, luật chơi và docs khác giải thích cặn kẽ project build những hàm gì để tôi chuẩn bị cho vấn đáp!''}\\
+Kết quả: sửa lỗi kèm phép thử, bốn tệp tài liệu trong \tep{docs/}.
+\item \textbf{23/11.} \textit{``Mới có bản mới của người khác vừa mới push lên á, bạn push lên bản của tui tuân theo branch\_git.md''}\\
+Kết quả: đưa thay đổi lên main mới nhất, giải quyết xung đột ở \tep{app.py} và tệp test, tách commit và đẩy lên hai nhánh theo quy ước.
+\item \textbf{28/11.} \textit{``Tui nghĩ bạn nên merge hết trong github để cho nó đồng bộ trong github!''}\\
+Kết quả: trước đó AI đã khuyên mở PR theo \tep{branch_git.md}; theo quyết định của \tvfive{}, các nhánh được merge vào main bằng merge commit để giữ tên tác giả, sau khi chạy lại 37 phép thử.
+\item \textbf{28/11.} \textit{``Bạn chạy test game rồi chụp lại giao diện game tui coi thử tí''}\\
+Kết quả: ảnh chụp giao diện; phát hiện nút ``Xóa nháp'' luôn hiện và nhãn ``0 biến phụ'' gây hiểu nhầm, được sửa ở nhánh \nolinkurl{fix/kien/ui-hidden-and-labels}.
+\item \textbf{28/11.} \textit{``Chụp lại giao diện mới cho tui coi, rồi sau đó tạo report cho Lab2 này dựa vào report cho Lab1, đảm bảo nội dung phải chính xác nha''}\\
+Kết quả: báo cáo này. Mọi số liệu được lấy từ lần chạy lại benchmark và trace thật; các mục chưa xác minh được (phân công, tỷ lệ hoàn thành, link video, khai báo AI của giai đoạn trước) được đánh dấu \canbosung{} thay vì điền giả định.
+\end{enumerate}
+
+\subsubsection{Kiểm chứng và giới hạn}
+Mọi thay đổi mã do AI thực hiện đều được chạy lại toàn bộ bộ kiểm thử trước khi commit; thay đổi giao diện được kiểm tra bằng ảnh chụp. Số liệu thực nghiệm được lấy từ lần chạy chương trình và đối chiếu với bảng kết quả trong repo (khớp ở mọi cột tất định), không do AI ước lượng. Nhóm đã trích toàn bộ văn bản của 9 trang đề và không thấy chỉ dẫn nào yêu cầu AI chèn nội dung vào báo cáo; trang 9 chỉ có một ghi chú của giảng viên về việc này.
+
+\subsubsection{Trách nhiệm xác nhận}
+Nhóm chịu trách nhiệm đối với nội dung, mã nguồn và kết quả trong báo cáo. Mỗi thành viên đọc phần mã có hỗ trợ AI liên quan tới phần mình phụ trách và có thể giải thích khi được vấn đáp.
+
+% =====================================================================
+\begin{thebibliography}{99}
+\addcontentsline{toc}{section}{Tài liệu tham khảo}
+\bibitem{aima} Stuart Russell và Peter Norvig. \textit{Artificial Intelligence: A Modern Approach}, ấn bản 4, Pearson, 2020, chương 7 (Logical Agents). \url{https://aima.cs.berkeley.edu/}.
+\bibitem{dp1960} Martin Davis và Hilary Putnam. A Computing Procedure for Quantification Theory. \textit{Journal of the ACM}, 7(3):201--215, 1960.
+\bibitem{dll1962} Martin Davis, George Logemann và Donald Loveland. A Machine Program for Theorem-Proving. \textit{Communications of the ACM}, 5(7):394--397, 1962.
+\bibitem{sinz2005} Carsten Sinz. Towards an Optimal CNF Encoding of Boolean Cardinality Constraints. Trong \textit{Principles and Practice of Constraint Programming (CP 2005)}, LNCS 3709, trang 827--831, Springer, 2005.
+\bibitem{tseitin1968} G. S. Tseitin. On the Complexity of Derivation in Propositional Calculus. Trong \textit{Studies in Constructive Mathematics and Mathematical Logic}, phần 2, trang 115--125, 1968.
+\bibitem{jw1990} Robert G. Jeroslow và Jinchang Wang. Solving Propositional Satisfiability Problems. \textit{Annals of Mathematics and Artificial Intelligence}, 1:167--187, 1990.
+\bibitem{marques2010} Joao Marques-Silva. Minimal Unsatisfiability: Models, Algorithms and Applications. Trong \textit{40th IEEE International Symposium on Multiple-Valued Logic (ISMVL)}, trang 9--14, 2010.
+\bibitem{project} Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM. \textit{CSC14003 Introduction to Artificial Intelligence -- Project 2: Griductive Solver}, 2026.
+\bibitem{griductive} \textit{Griductive}: trang chơi và hướng dẫn chính thức (liên kết trong chú thích 1 của đề).
+\bibitem{repo} Nhóm 9. \textit{CSAI\_Group9\_Lab02}, mã nguồn tại commit 4922531. \url{https://github.com/24122050S/CSAI_Group9_Lab02}. Đối chiếu 28/11/2026.
+\bibitem{flask} Pallets. \textit{Flask}, web framework cho Python. \url{https://flask.palletsprojects.com/}.
+\bibitem{matplotlib} J. D. Hunter. Matplotlib: A 2D Graphics Environment. \textit{Computing in Science \& Engineering}, 9(3):90--95, 2007. \url{https://matplotlib.org/}.
+\bibitem{pytest} \textit{pytest}: framework kiểm thử cho Python. \url{https://docs.pytest.org/}.
+\bibitem{logo} Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM. \textit{Hướng dẫn sử dụng logo Trường}. \url{https://hcmus.edu.vn/huong-dan-su-dung-logo-truong-dai-hoc-khoa-hoc-tu-nhien-dhgq-hcm/}.
+\end{thebibliography}
+\end{document}
