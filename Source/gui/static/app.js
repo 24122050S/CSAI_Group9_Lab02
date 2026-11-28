@@ -521,11 +521,15 @@ function applyStaticTranslations() {
   el("btnQuickCompare").textContent = vi ? "⚡ So sánh A/B" : "⚡ A/B Compare";
   el("lblEncMode").textContent = vi ? "Mã hóa lực lượng CNF" : "Cardinality CNF";
   el("selEncoding").options[0].textContent = vi
-    ? "Tổ hợp trực tiếp (0 biến phụ)"
-    : "Direct Combinatorial (0 Aux)";
+    ? "Tổ hợp trực tiếp (đếm: 0 biến phụ)"
+    : "Direct Combinatorial (counting: 0 aux)";
   el("selEncoding").options[1].textContent = vi
-    ? "Bộ đếm tuần tự Sinz (Có biến phụ)"
-    : "Sinz Sequential Counter (Aux)";
+    ? "Bộ đếm tuần tự Sinz (đếm: có biến phụ)"
+    : "Sinz Sequential Counter (counting: aux)";
+  // Parity (Tseitin) and connectivity clues allocate aux vars under BOTH modes
+  el("selEncoding").title = vi
+    ? "Chỉ đổi cách mã hóa ràng buộc đếm. Clue chẵn/lẻ và liên thông luôn dùng biến phụ."
+    : "Only changes how counting constraints are encoded. Parity and connectivity clues always use aux vars.";
 
   el("lblHeurMode").textContent = vi ? "Chiến lược chọn biến DPLL" : "DPLL Branching";
   el("selHeuristic").options[0].textContent = vi
