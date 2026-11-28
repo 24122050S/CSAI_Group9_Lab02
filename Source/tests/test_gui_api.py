@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import copy
+import json
+from pathlib import Path
 import unittest
 
 from gui.app import create_app
@@ -164,6 +167,90 @@ class TestGUIWebEndpoints(unittest.TestCase):
             bad_resp = self.client.post("/api/generate", json={"grid_size": bad_size})
             self.assertEqual(bad_resp.status_code, 400)
             self.assertFalse(bad_resp.get_json()["ok"])
+
+    def test_load_custom_json_valid_and_invalid_400(self) -> None:
+        p_path = (
+            Path(__file__).resolve().parent.parent
+            / "puzzles"
+            / "3x3"
+            / "3x3_01_core_intro.json"
+        )
+        with p_path.open("r", encoding="utf-8") as fh:
+            custom_raw = json.load(fh)
+        custom_raw["puzzle_id"] = "custom_uploaded_3x3"
+        custom_raw["title"] = "Custom Uploaded 3x3"
+
+        ok_resp = self.client.post("/api/load", json={"puzzle_json": custom_raw})
+        self.assertEqual(ok_resp.status_code, 200)
+        ok_data = ok_resp.get_json()
+        self.assertTrue(ok_data["ok"])
+        self.assertEqual(ok_data["state"]["puzzle_id"], "custom_uploaded_3x3")
+        self.assertEqual(ok_data["state"]["revealed_count"], 1)
+
+        # Missing cards -> 400
+        bad1 = copy.deepcopy(custom_raw)
+        del bad1["cards"]
+        r1 = self.client.post("/api/load", json={"puzzle_json": bad1})
+        self.assertEqual(r1.status_code, 400)
+        self.assertFalse(r1.get_json()["ok"])
+
+        # Duplicate clue_id -> 400
+        bad2 = copy.deepcopy(custom_raw)
+        bad2["cards"][1]["clue"]["clue_id"] = bad2["cards"][0]["clue"]["clue_id"]
+        r2 = self.client.post("/api/load", json={"puzzle_json": bad2})
+        self.assertEqual(r2.status_code, 400)
+        self.assertFalse(r2.get_json()["ok"])
+
+        # Non-alphabetical names -> 400
+        bad3 = copy.deepcopy(custom_raw)
+        bad3["cards"][0]["name"], bad3["cards"][1]["name"] = (
+            bad3["cards"][1]["name"],
+            bad3["cards"][0]["name"],
+        )
+        r3 = self.client.post("/api/load", json={"puzzle_json": bad3})
+        self.assertEqual(r3.status_code, 400)
+        self.assertFalse(r3.get_json()["ok"])
+
+    def test_restart_resets_board_and_telemetry(self) -> None:
+        self.client.post("/api/load", json={"puzzle_id": "3x3_01_core_intro"})
+        self.client.post("/api/step")
+        mid = self.client.post("/api/step").get_json()
+        self.assertGreater(mid["state"]["revealed_count"], 1)
+        self.assertGreater(len(mid["telemetry"]["traces"]), 0)
+        self.assertGreater(mid["telemetry"]["total_sat_calls"], 0)
+
+        restarted = self.client.post("/api/restart").get_json()
+        self.assertTrue(restarted["ok"])
+        self.assertEqual(restarted["state"]["revealed_count"], 1)
+        self.assertEqual(restarted["state"]["step_number"], 0)
+        self.assertEqual(restarted["telemetry"]["traces"], [])
+        self.assertEqual(restarted["telemetry"]["total_sat_calls"], 0)
+        self.assertEqual(restarted["telemetry"]["stats"]["propagations"], 0)
+
+    def test_settings_switch_sequential_jeroslow_wang_and_flags(self) -> None:
+        self.client.post("/api/load", json={"puzzle_id": "3x3_01_core_intro"})
+        resp = self.client.post(
+            "/api/settings",
+            json={
+                "encoding_mode": "SEQUENTIAL",
+                "heuristic": "JEROSLOW_WANG",
+                "use_pure_literal": True,
+                "use_witness_pruning": True,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["solver_settings"]["encoding_mode"], "SEQUENTIAL")
+        self.assertEqual(data["solver_settings"]["heuristic"], "JEROSLOW_WANG")
+        self.assertTrue(data["solver_settings"]["use_pure_literal"])
+        self.assertTrue(data["solver_settings"]["use_witness_pruning"])
+        # SEQUENTIAL cardinality encoding on clue_A1 (EXACTLY 2) allocates auxiliary vars
+        self.assertGreater(data["kb_metrics"]["num_aux_vars"], 0)
+
+        bad_resp = self.client.post("/api/settings", json={"encoding_mode": "INVALID_MODE"})
+        self.assertEqual(bad_resp.status_code, 400)
+        self.assertFalse(bad_resp.get_json()["ok"])
 
 
 if __name__ == "__main__":
