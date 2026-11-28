@@ -216,6 +216,23 @@ body {
   cursor: pointer;
 }
 
+.generate-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gen-size-select {
+  padding: 6px 7px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #162033;
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .header-utility-group {
   display: flex;
   align-items: center;

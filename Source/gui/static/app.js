@@ -116,6 +116,7 @@ const DIFF_VI = {
   Showcase: "Đặc biệt (Hình 1 đề)",
   Diagnostic: "Chẩn đoán biên",
   Standard: "Tiêu chuẩn",
+  Generated: "Ngẫu nhiên",
 };
 
 const PUZZLE_TITLE_VI = {
@@ -452,6 +453,13 @@ function applyStaticTranslations() {
     : "Detective Dossier Propositional Logic — No-Guess CNF & Custom DPLL SAT Lab";
   el("lblStage").textContent = vi ? "Hồ sơ vụ án" : "Case File";
   el("txtUploadJson").textContent = vi ? "Tải JSON" : "Load JSON";
+  el("txtGeneratePuzzle").textContent = vi ? "Tạo màn mới" : "Random Stage";
+  el("btnGeneratePuzzle").title = vi
+    ? "Sinh màn chơi ngẫu nhiên đạt chuẩn Không Đoán Mò"
+    : "Synthesize a new verified no-guess puzzle";
+  el("genSizeSelect").title = vi
+    ? "Kích thước bàn cờ ngẫu nhiên"
+    : "Random board size";
   el("txtShortcuts").textContent = vi ? "Phím tắt" : "Shortcuts";
 
   el("lblPodPlay").textContent = vi ? "Điều tra" : "Investigate";
@@ -1672,6 +1680,46 @@ async function loadStageById(pid) {
   );
 }
 
+async function generateRandomPuzzle() {
+  if (isActionPending) return;
+  stopAutoSolve();
+  isActionPending = true;
+  const vi = isVi();
+  const btn = el("btnGeneratePuzzle");
+  const txt = el("txtGeneratePuzzle");
+  const gridSize = parseInt(el("genSizeSelect").value, 10) || 3;
+  btn.disabled = true;
+  txt.textContent = vi ? "Đang tạo..." : "Generating...";
+  try {
+    activeHighlight = null;
+    el("uniquenessBox").hidden = true;
+    el("compareBox").hidden = true;
+    latestCompareData = null;
+    latestUniquenessData = null;
+    resetCaseSessionTracker();
+
+    const data = await apiFetch("/api/generate", "POST", {
+      grid_size: gridSize,
+      include_extensions: true,
+    });
+    updateUI(data, true);
+    const g = data.generated || { grid_size: gridSize, seed: "?" };
+    setBanner(
+      "accepted",
+      vi ? "MÀN MỚI" : "GENERATED",
+      vi
+        ? `Đã sinh màn ngẫu nhiên ${g.grid_size}×${g.grid_size} (seed=${g.seed}) đạt chuẩn Không Đoán Mò và nghiệm duy nhất!`
+        : `Generated verified no-guess ${g.grid_size}×${g.grid_size} puzzle (seed=${g.seed}) with a unique solution!`
+    );
+  } catch (err) {
+    setBanner("contradicted", "ERROR", err.message);
+  } finally {
+    btn.disabled = false;
+    txt.textContent = isVi() ? "Tạo màn mới" : "Random Stage";
+    isActionPending = false;
+  }
+}
+
 /* ==========================================================================
    Modal Tabs & Keyboard Shortcuts
    ========================================================================== */
@@ -1843,6 +1891,7 @@ async function initApp() {
   });
 
   el("btnRestart").addEventListener("click", restartStage);
+  el("btnGeneratePuzzle").addEventListener("click", generateRandomPuzzle);
   el("btnClearNotes").addEventListener("click", clearAllScratchpad);
   el("btnHint").addEventListener("click", requestHint);
   el("btnInspectCNF").addEventListener("click", openCNFModal);
