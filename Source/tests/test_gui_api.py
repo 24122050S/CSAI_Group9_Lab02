@@ -134,6 +134,37 @@ class TestGUIWebEndpoints(unittest.TestCase):
         self.assertNotIn("CRIMINAL", raw)
         self.assertNotIn("INNOCENT", raw)
 
+    def test_generate_random_puzzle_endpoint_3x3_4x4_and_validation(self) -> None:
+        for size, seed in ((3, 101), (4, 202)):
+            gen_resp = self.client.post(
+                "/api/generate",
+                json={"grid_size": size, "seed": seed, "include_extensions": True},
+            )
+            self.assertEqual(gen_resp.status_code, 200)
+            gen_data = gen_resp.get_json()
+            self.assertTrue(gen_data["ok"])
+            self.assertEqual(gen_data["generated"]["grid_size"], size)
+            self.assertEqual(gen_data["generated"]["seed"], seed)
+            self.assertEqual(gen_data["state"]["grid_size"], size)
+            self.assertFalse(gen_data["state"]["is_solved"])
+
+            # Verify 100% no-guess solvability and unique solution
+            solved = self.client.post("/api/auto_solve").get_json()
+            self.assertTrue(solved["ok"])
+            self.assertEqual(solved["report"]["terminal_state"], "SOLVED")
+            self.assertTrue(solved["state"]["is_solved"])
+
+            uniq = self.client.post("/api/uniqueness").get_json()["uniqueness"]
+            self.assertTrue(uniq["is_consistent"])
+            self.assertTrue(uniq["is_unique"])
+            self.assertNotIn("primary_solution", uniq)
+
+        # Invalid grid_size inputs must return 400
+        for bad_size in (5, 2, True, "3"):
+            bad_resp = self.client.post("/api/generate", json={"grid_size": bad_size})
+            self.assertEqual(bad_resp.status_code, 400)
+            self.assertFalse(bad_resp.get_json()["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
