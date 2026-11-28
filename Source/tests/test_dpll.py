@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from solver.dpll import BranchingHeuristic, DPLLSolver
+from solver.dpll import BranchingHeuristic, DPLLSolver, SolverTimeoutError
 
 
 class TestDPLLSolver(unittest.TestCase):
@@ -65,6 +65,41 @@ class TestDPLLSolver(unittest.TestCase):
         self.assertEqual(set(res.assignment.keys()), {1, 2, 3, 4, 5})
         self.assertTrue(res.assignment[2])
         self.assertTrue(DPLLSolver.is_formula_satisfied([(2,)], res.assignment))
+
+    def test_pure_literal_elimination_on_sat_formula(self) -> None:
+        """Pure literals (appearing with one polarity only) are assigned without branching."""
+        # Var 1 appears only positively; var 2 appears only negatively -> both pure!
+        clauses = [(1, 3), (1, -3), (-2, 4), (-2, -4), (3, 4)]
+        solver = DPLLSolver(use_pure_literal=True)
+        res = solver.solve(clauses, num_vars=4)
+        self.assertTrue(res.is_sat)
+        assert res.assignment is not None
+        self.assertGreaterEqual(res.stats.pure_eliminations, 2)
+        self.assertEqual(res.stats.decisions, 0)
+        self.assertTrue(res.assignment[1])
+        self.assertFalse(res.assignment[2])
+        self.assertTrue(DPLLSolver.is_formula_satisfied(clauses, res.assignment))
+
+    def test_solver_timeout_raises_error(self) -> None:
+        """SolverTimeoutError is raised deterministically when timeout_sec is exceeded."""
+        def v(p: int, h: int) -> int:
+            return (p - 1) * 4 + h
+
+        clauses: list[tuple[int, ...]] = []
+        for p in range(1, 6):
+            clauses.append((v(p, 1), v(p, 2), v(p, 3), v(p, 4)))
+        for h in range(1, 5):
+            for p1 in range(1, 6):
+                for p2 in range(p1 + 1, 6):
+                    clauses.append((-v(p1, h), -v(p2, h)))
+
+        solver = DPLLSolver(timeout_sec=0.0)
+        with self.assertRaises(SolverTimeoutError):
+            solver.solve(clauses, num_vars=20)
+
+        solver_tiny = DPLLSolver(timeout_sec=1e-6)
+        with self.assertRaises(SolverTimeoutError):
+            solver_tiny.solve(clauses, num_vars=20)
 
 
 if __name__ == "__main__":
