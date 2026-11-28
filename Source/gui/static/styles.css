@@ -380,6 +380,12 @@ body {
   white-space: nowrap;
 }
 
+/* display:inline-flex above would otherwise override the HTML `hidden` attribute */
+.btn[hidden],
+.btn-mini[hidden] {
+  display: none !important;
+}
+
 .btn svg,
 .icon-inline svg {
   width: 15px;
