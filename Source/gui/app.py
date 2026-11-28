@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import socket
 import threading
 import webbrowser
@@ -14,6 +15,7 @@ from agent.deductive_agent import DeductiveLogicAgent
 from agent.hint import HintEngine
 from agent.trace import DeductionStepTrace
 from engine.game_engine import GameEngine
+from engine.puzzle_generator import PuzzleGenerator
 from engine.puzzle_loader import PuzzleLoader, SecretPuzzleData
 from logic.cnf_encoder import CNFEncoder
 from models.enums import AgentTerminalState, EncodingMode, Status, VerdictStatus
@@ -74,6 +76,40 @@ class GUISessionState:
         self.engine = GameEngine(puzzle, encoding_mode=self.encoding_mode)
         self.reset_telemetry()
         return puzzle
+
+    def generate_puzzle(
+        self,
+        grid_size: int,
+        seed: int | None = None,
+        include_extensions: bool = True,
+    ) -> tuple[SecretPuzzleData, int]:
+        if isinstance(grid_size, bool) or not isinstance(grid_size, int) or grid_size not in (3, 4):
+            raise ValueError("grid_size must be 3 or 4.")
+        if seed is None:
+            used_seed = random.SystemRandom().randint(1, 999_999)
+        else:
+            if isinstance(seed, bool):
+                raise ValueError("seed must be an integer.")
+            used_seed = int(seed)
+
+        num_init = 1 if grid_size == 3 else 2
+        puzzle_id = f"gen_{grid_size}x{grid_size}_{used_seed}"
+        title = f"{grid_size}x{grid_size} Random #{used_seed}"
+        desc = f"Randomly synthesized no-guess {grid_size}x{grid_size} puzzle (seed={used_seed})."
+        puzzle = PuzzleGenerator.generate(
+            puzzle_id=puzzle_id,
+            title=title,
+            grid_size=grid_size,
+            seed=used_seed,
+            difficulty="Generated",
+            include_extensions=bool(include_extensions),
+            num_initial_revealed=num_init,
+            description=desc,
+        )
+        self.current_puzzle = puzzle
+        self.engine = GameEngine(puzzle, encoding_mode=self.encoding_mode)
+        self.reset_telemetry()
+        return puzzle, used_seed
 
     def restart(self) -> None:
         self.engine.restart()
@@ -265,6 +301,36 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
                     pid = str(body.get("puzzle_id", "")).strip()
                     session.load_puzzle_id(pid)
                 return jsonify({"ok": True, **session.build_payload()})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+    @app.post("/api/generate")
+    def generate_random_puzzle():
+        body = request.get_json(silent=True) or {}
+        try:
+            raw_size = body.get("grid_size", 3)
+            if isinstance(raw_size, bool) or not isinstance(raw_size, int):
+                raise ValueError("grid_size must be integer 3 or 4.")
+            raw_seed = body.get("seed", None)
+            include_ext = bool(body.get("include_extensions", True))
+            with session.lock:
+                puzzle, used_seed = session.generate_puzzle(
+                    grid_size=raw_size,
+                    seed=raw_seed,
+                    include_extensions=include_ext,
+                )
+                return jsonify(
+                    {
+                        "ok": True,
+                        "generated": {
+                            "puzzle_id": puzzle.puzzle_id,
+                            "grid_size": raw_size,
+                            "seed": used_seed,
+                            "include_extensions": include_ext,
+                        },
+                        **session.build_payload(),
+                    }
+                )
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
