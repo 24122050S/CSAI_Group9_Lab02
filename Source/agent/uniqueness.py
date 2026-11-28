@@ -50,6 +50,18 @@ class UniquenessReport:
             "stats": self.stats.to_dict(),
         }
 
+    def to_public_dict(self) -> dict[str, Any]:
+        """Serialize the verdict WITHOUT any satisfying assignment.
+
+        The uniqueness check runs over the complete (partly hidden) clue set, so the
+        models it finds coincide with the hidden solution. They must never be sent to
+        the player-facing GUI; only the consistency/uniqueness verdict and metrics are.
+        """
+        data = self.to_dict()
+        data.pop("primary_solution")
+        data.pop("alternate_solution")
+        return data
+
 
 class UniquenessChecker:
     """Checks whether a complete clue set admits a unique Criminal/Innocent assignment.
