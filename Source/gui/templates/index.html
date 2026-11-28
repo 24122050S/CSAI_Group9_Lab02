@@ -36,6 +36,16 @@
           <span id="txtUploadJson">Tải JSON</span>
           <input type="file" id="jsonFileInput" accept=".json" hidden />
         </label>
+        <div class="generate-combo">
+          <select id="genSizeSelect" class="gen-size-select" title="Kích thước bàn cờ ngẫu nhiên">
+            <option value="3">3×3</option>
+            <option value="4">4×4</option>
+          </select>
+          <button id="btnGeneratePuzzle" type="button" class="btn btn-ghost" title="Sinh màn chơi ngẫu nhiên đạt chuẩn Không Đoán Mò">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="14" height="14" rx="2.5"/><circle cx="7" cy="7" r="1" fill="currentColor"/><circle cx="13" cy="7" r="1" fill="currentColor"/><circle cx="10" cy="10" r="1" fill="currentColor"/><circle cx="7" cy="13" r="1" fill="currentColor"/><circle cx="13" cy="13" r="1" fill="currentColor"/></svg>
+            <span id="txtGeneratePuzzle">Tạo màn mới</span>
+          </button>
+        </div>
       </div>
 
       <div class="header-utility-group">
@@ -298,7 +308,11 @@
             <h3 id="hdrTrace">Lịch sử Suy diễn &amp; Nước đi</h3>
             <p id="lblTraceSub" class="trace-sub-hint">Bấm vào một bước để tô sáng lại bằng chứng trên bàn cờ</p>
           </div>
-          <span id="traceCountBadge" class="count-pill">0 bước</span>
+          <div class="trace-header-actions">
+            <button id="btnExportTraceJson" type="button" class="btn-mini" disabled title="Tải toàn bộ vết suy diễn (JSON)">JSON</button>
+            <button id="btnExportTraceMd" type="button" class="btn-mini" disabled title="Tải toàn bộ vết suy diễn (Markdown)">MD</button>
+            <span id="traceCountBadge" class="count-pill">0 bước</span>
+          </div>
         </div>
         <div id="traceList" class="trace-list">
           <p class="empty-trace">Chưa có bước suy diễn nào. Hãy tự kết luận một nghi phạm hoặc bấm <strong>Giải 1 bước</strong> / <strong>Tự động giải</strong> để xem truy vấn SAT.</p>

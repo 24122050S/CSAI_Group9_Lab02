@@ -116,6 +116,7 @@ const DIFF_VI = {
   Showcase: "Đặc biệt (Hình 1 đề)",
   Diagnostic: "Chẩn đoán biên",
   Standard: "Tiêu chuẩn",
+  Generated: "Ngẫu nhiên",
 };
 
 const PUZZLE_TITLE_VI = {
@@ -452,6 +453,13 @@ function applyStaticTranslations() {
     : "Detective Dossier Propositional Logic — No-Guess CNF & Custom DPLL SAT Lab";
   el("lblStage").textContent = vi ? "Hồ sơ vụ án" : "Case File";
   el("txtUploadJson").textContent = vi ? "Tải JSON" : "Load JSON";
+  el("txtGeneratePuzzle").textContent = vi ? "Tạo màn mới" : "Random Stage";
+  el("btnGeneratePuzzle").title = vi
+    ? "Sinh màn chơi ngẫu nhiên đạt chuẩn Không Đoán Mò"
+    : "Synthesize a new verified no-guess puzzle";
+  el("genSizeSelect").title = vi
+    ? "Kích thước bàn cờ ngẫu nhiên"
+    : "Random board size";
   el("txtShortcuts").textContent = vi ? "Phím tắt" : "Shortcuts";
 
   el("lblPodPlay").textContent = vi ? "Điều tra" : "Investigate";
@@ -561,6 +569,12 @@ function applyStaticTranslations() {
   el("lblTraceSub").textContent = vi
     ? "Bấm vào một bước để tô sáng lại bằng chứng trên bàn cờ"
     : "Click any step to highlight its proof context on the board";
+  el("btnExportTraceJson").title = vi
+    ? "Tải toàn bộ vết suy diễn (JSON)"
+    : "Download full deduction trace (JSON)";
+  el("btnExportTraceMd").title = vi
+    ? "Tải toàn bộ vết suy diễn (Markdown)"
+    : "Download full deduction trace (Markdown)";
 
   el("cnfModalTitle").innerHTML = vi
     ? "Soi Trực Tiếp Công Thức CNF Của Kho Tri Thức (KB<sub>t</sub>)"
@@ -977,6 +991,8 @@ function replayTraceHighlight(tr) {
 function renderTraces(traces) {
   const list = el("traceList");
   const vi = isVi();
+  el("btnExportTraceJson").disabled = !traces.length;
+  el("btnExportTraceMd").disabled = !traces.length;
   el("traceCountBadge").textContent = vi
     ? `${traces.length} bước`
     : `${traces.length} step${traces.length === 1 ? "" : "s"}`;
@@ -1266,17 +1282,96 @@ async function openCNFModal() {
   }
 }
 
-function downloadCurrentCNF() {
-  if (!latestCNFData) return;
-  const blob = new Blob([latestCNFData.dimacs_text], { type: "text/plain;charset=utf-8" });
+function triggerFileDownload(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${latestCNFData.puzzle_id}_step${latestCNFData.step_number}.cnf`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+function downloadCurrentCNF() {
+  if (!latestCNFData) return;
+  triggerFileDownload(
+    `${latestCNFData.puzzle_id}_step${latestCNFData.step_number}.cnf`,
+    latestCNFData.dimacs_text,
+    "text/plain;charset=utf-8"
+  );
+}
+
+function exportTraceJson() {
+  if (!currentPayload || !currentPayload.telemetry || !currentPayload.telemetry.traces.length) return;
+  const st = currentPayload.state;
+  const exportObj = {
+    puzzle_id: st.puzzle_id,
+    title: st.title,
+    grid_size: st.grid_size,
+    is_solved: st.is_solved,
+    exported_at: new Date().toISOString(),
+    solver_settings: currentPayload.solver_settings,
+    kb_metrics: currentPayload.kb_metrics,
+    telemetry: currentPayload.telemetry,
+  };
+  triggerFileDownload(
+    `${st.puzzle_id}_trace.json`,
+    JSON.stringify(exportObj, null, 2),
+    "application/json;charset=utf-8"
+  );
+}
+
+function exportTraceMarkdown() {
+  if (!currentPayload || !currentPayload.telemetry || !currentPayload.telemetry.traces.length) return;
+  const st = currentPayload.state;
+  const cfg = currentPayload.solver_settings;
+  const stats = currentPayload.telemetry.stats;
+  const traces = currentPayload.telemetry.traces;
+
+  const lines = [
+    `# Deduction Trace — ${st.title} (\`${st.puzzle_id}\`)`,
+    "",
+    `- **Grid Size:** ${st.grid_size}×${st.grid_size}`,
+    `- **Solved:** ${st.is_solved}`,
+    `- **Solver Config:** encoding=\`${cfg.encoding_mode}\`, heuristic=\`${cfg.heuristic}\`, pure_literal=\`${cfg.use_pure_literal}\`, witness_pruning=\`${cfg.use_witness_pruning}\``,
+    `- **Total Steps:** ${traces.length} | **Total SAT Calls:** ${currentPayload.telemetry.total_sat_calls}`,
+    `- **DPLL Counters:** ${stats.decisions} decisions, ${stats.propagations} propagations, ${stats.backtracks} backtracks, ${stats.runtime_ms.toFixed(2)} ms`,
+    "",
+  ];
+
+  for (const tr of traces) {
+    const verdictStr = tr.chosen_cell
+      ? `${tr.chosen_character} (${tr.chosen_cell}) -> **${tr.verdict}**`
+      : `Terminal: **${tr.terminal_state}**`;
+    lines.push(`## Step #${tr.step_number}: ${verdictStr}`);
+    lines.push("");
+    lines.push(
+      `- **KB_${tr.step_number}:** ${tr.num_primary_vars} primary + ${tr.num_aux_vars} aux vars, ${tr.num_clauses} clauses | **SAT calls:** ${tr.sat_queries_count}`
+    );
+    lines.push(`- **Active Clues (${tr.active_clue_ids.length}):** ${tr.active_clue_ids.join(", ") || "None"}`);
+    if (tr.newly_revealed_clue_text) {
+      lines.push(`- **Newly Revealed (${tr.newly_revealed_clue_id}):** ${tr.newly_revealed_clue_text}`);
+    }
+    if (tr.sat_queries && tr.sat_queries.length) {
+      lines.push("");
+      lines.push("| Query | Outcome | Propagations | Decisions | Backtracks |");
+      lines.push("| :--- | :---: | :---: | :---: | :---: |");
+      for (const q of tr.sat_queries) {
+        lines.push(
+          `| \`${q.query_label}\` | ${q.result} | ${q.stats.propagations} | ${q.stats.decisions} | ${q.stats.backtracks} |`
+        );
+      }
+    }
+    lines.push("");
+  }
+
+  triggerFileDownload(
+    `${st.puzzle_id}_trace.md`,
+    lines.join("\n"),
+    "text/markdown;charset=utf-8"
+  );
 }
 
 async function submitVerdict(cellId, verdict) {
@@ -1672,6 +1767,46 @@ async function loadStageById(pid) {
   );
 }
 
+async function generateRandomPuzzle() {
+  if (isActionPending) return;
+  stopAutoSolve();
+  isActionPending = true;
+  const vi = isVi();
+  const btn = el("btnGeneratePuzzle");
+  const txt = el("txtGeneratePuzzle");
+  const gridSize = parseInt(el("genSizeSelect").value, 10) || 3;
+  btn.disabled = true;
+  txt.textContent = vi ? "Đang tạo..." : "Generating...";
+  try {
+    activeHighlight = null;
+    el("uniquenessBox").hidden = true;
+    el("compareBox").hidden = true;
+    latestCompareData = null;
+    latestUniquenessData = null;
+    resetCaseSessionTracker();
+
+    const data = await apiFetch("/api/generate", "POST", {
+      grid_size: gridSize,
+      include_extensions: true,
+    });
+    updateUI(data, true);
+    const g = data.generated || { grid_size: gridSize, seed: "?" };
+    setBanner(
+      "accepted",
+      vi ? "MÀN MỚI" : "GENERATED",
+      vi
+        ? `Đã sinh màn ngẫu nhiên ${g.grid_size}×${g.grid_size} (seed=${g.seed}) đạt chuẩn Không Đoán Mò và nghiệm duy nhất!`
+        : `Generated verified no-guess ${g.grid_size}×${g.grid_size} puzzle (seed=${g.seed}) with a unique solution!`
+    );
+  } catch (err) {
+    setBanner("contradicted", "ERROR", err.message);
+  } finally {
+    btn.disabled = false;
+    txt.textContent = isVi() ? "Tạo màn mới" : "Random Stage";
+    isActionPending = false;
+  }
+}
+
 /* ==========================================================================
    Modal Tabs & Keyboard Shortcuts
    ========================================================================== */
@@ -1843,6 +1978,7 @@ async function initApp() {
   });
 
   el("btnRestart").addEventListener("click", restartStage);
+  el("btnGeneratePuzzle").addEventListener("click", generateRandomPuzzle);
   el("btnClearNotes").addEventListener("click", clearAllScratchpad);
   el("btnHint").addEventListener("click", requestHint);
   el("btnInspectCNF").addEventListener("click", openCNFModal);
@@ -1859,6 +1995,8 @@ async function initApp() {
   });
   el("btnAutoSolve").addEventListener("click", toggleAutoSolve);
   el("btnUniqueness").addEventListener("click", checkUniqueness);
+  el("btnExportTraceJson").addEventListener("click", exportTraceJson);
+  el("btnExportTraceMd").addEventListener("click", exportTraceMarkdown);
   el("btnClearHighlight").addEventListener("click", clearHighlightState);
   el("btnCloseUniq").addEventListener("click", () => {
     el("uniquenessBox").hidden = true;

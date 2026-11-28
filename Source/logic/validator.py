@@ -27,6 +27,12 @@ class ClueValidator:
         return cells
 
     @classmethod
+    def _contains_connected(cls, clue: Clue) -> bool:
+        if clue.clue_type == ClueType.CONNECTED:
+            return True
+        return any(cls._contains_connected(sc) for sc in clue.sub_clues)
+
+    @classmethod
     def validate(cls, clue: Clue, board: BoardMetadata) -> None:
         """Validate all parameters and referenced cells/regions of `clue`."""
         if clue.owner_cell:
@@ -142,7 +148,7 @@ class ClueValidator:
                 )
             if (
                 clue.operator == CompoundOperator.IMPLIES
-                and clue.sub_clues[0].clue_type == ClueType.CONNECTED
+                and cls._contains_connected(clue.sub_clues[0])
             ):
                 raise ClueValidationError(
                     f"IMPLIES clue {clue.clue_id!r}: CONNECTED cannot appear in negated antecedent."
