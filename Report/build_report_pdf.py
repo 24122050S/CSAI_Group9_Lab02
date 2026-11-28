@@ -891,7 +891,7 @@ def build_pdf() -> Path:
             "Generative AI (LLM) tools were used as an assistant during development to draft the unit-test boilerplate, "
             "refine CSS styling for the Flask web interface, translate Vietnamese clue phrasing, and help format the LaTeX/PDF report. "
             "All core CNF encodings, DPLL solver routines, and agent proofs were implemented, hand-checked, and verified with the "
-            "22 automated pytest cases (including exhaustive 2⁹ = 512 state checks against SemanticEvaluator). Sample prompts used:<br/>"
+            "37 automated pytest cases (including exhaustive 2⁹ = 512 state checks against SemanticEvaluator). Sample prompts used:<br/>"
             "• <i>Prompt 1:</i> 'Write pytest truth-table checks comparing our CNFEncoder clauses against SemanticEvaluator on all 512 assignments of a 3×3 board.'<br/>"
             "• <i>Prompt 2:</i> 'Help style a clean Light/Dark Flask HTML+CSS interface for a Griductive deduction game with Vietnamese/English labels.'<br/>"
             "• <i>Prompt 3:</i> 'Suggest ideas for 4×4 and 5×5 overlapping counting puzzles without initial unit clauses to test DPLL backtracking.'",

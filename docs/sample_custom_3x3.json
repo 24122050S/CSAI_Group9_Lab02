@@ -1,0 +1,176 @@
+{
+  "puzzle_id": "sample_custom_3x3",
+  "title": "3x3 Custom Sample — Logic Workshop",
+  "difficulty": "Easy",
+  "grid_size": 3,
+  "description": "Sample custom 3x3 no-guess puzzle combining core templates and extensions.",
+  "allow_inconsistent": false,
+  "initial_revealed": [
+    "A1"
+  ],
+  "cards": [
+    {
+      "cell_id": "A1",
+      "name": "Abel",
+      "profession": "Cook",
+      "status": "INNOCENT",
+      "clue": {
+        "clue_id": "sample_clue_A1",
+        "owner_cell": "A1",
+        "type": "COMPOUND",
+        "operator": "AND",
+        "sub_clues": [
+          {
+            "clue_id": "sample_clue_A1_s1",
+            "owner_cell": "A1",
+            "type": "FACT",
+            "target": "B1",
+            "status": "CRIMINAL"
+          },
+          {
+            "clue_id": "sample_clue_A1_s2",
+            "owner_cell": "A1",
+            "type": "EXACTLY",
+            "count": 1,
+            "region": {
+              "type": "ROW",
+              "row": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "cell_id": "B1",
+      "name": "Bea",
+      "profession": "Guard",
+      "status": "CRIMINAL",
+      "clue": {
+        "clue_id": "sample_clue_B1",
+        "owner_cell": "B1",
+        "type": "DIFFERENT",
+        "target1": "B1",
+        "target2": "B2"
+      }
+    },
+    {
+      "cell_id": "C1",
+      "name": "Clara",
+      "profession": "Clerk",
+      "status": "INNOCENT",
+      "clue": {
+        "clue_id": "sample_clue_C1",
+        "owner_cell": "C1",
+        "type": "AT_LEAST",
+        "count": 2,
+        "region": {
+          "type": "COL",
+          "col": "C"
+        }
+      }
+    },
+    {
+      "cell_id": "A2",
+      "name": "Derek",
+      "profession": "Detective",
+      "status": "CRIMINAL",
+      "clue": {
+        "clue_id": "sample_clue_A2",
+        "owner_cell": "A2",
+        "type": "AT_MOST",
+        "count": 1,
+        "region": {
+          "type": "INTERSECTION",
+          "sub_regions": [
+            {
+              "type": "NEIGHBORS",
+              "target": "A1"
+            },
+            {
+              "type": "COL",
+              "col": "B"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "cell_id": "B2",
+      "name": "Eliza",
+      "profession": "Cook",
+      "status": "INNOCENT",
+      "clue": {
+        "clue_id": "sample_clue_B2",
+        "owner_cell": "B2",
+        "type": "PARITY",
+        "parity": "EVEN",
+        "region": {
+          "type": "ROW",
+          "row": 2
+        }
+      }
+    },
+    {
+      "cell_id": "C2",
+      "name": "Franz",
+      "profession": "Painter",
+      "status": "CRIMINAL",
+      "clue": {
+        "clue_id": "sample_clue_C2",
+        "owner_cell": "C2",
+        "type": "SAME",
+        "target1": "A3",
+        "target2": "C1"
+      }
+    },
+    {
+      "cell_id": "A3",
+      "name": "Grant",
+      "profession": "Farmer",
+      "status": "INNOCENT",
+      "clue": {
+        "clue_id": "sample_clue_A3",
+        "owner_cell": "A3",
+        "type": "MORE_CRIMINALS",
+        "region": {
+          "type": "ROW",
+          "row": 3
+        },
+        "region2": {
+          "type": "ROW",
+          "row": 1
+        }
+      }
+    },
+    {
+      "cell_id": "B3",
+      "name": "Hannah",
+      "profession": "Guard",
+      "status": "CRIMINAL",
+      "clue": {
+        "clue_id": "sample_clue_B3",
+        "owner_cell": "B3",
+        "type": "PARITY",
+        "parity": "ODD",
+        "region": {
+          "type": "CORNERS"
+        }
+      }
+    },
+    {
+      "cell_id": "C3",
+      "name": "Ivy",
+      "profession": "Astronaut",
+      "status": "CRIMINAL",
+      "clue": {
+        "clue_id": "sample_clue_C3",
+        "owner_cell": "C3",
+        "type": "CONNECTED",
+        "region": {
+          "type": "ROW",
+          "row": 3
+        }
+      }
+    }
+  ]
+}
