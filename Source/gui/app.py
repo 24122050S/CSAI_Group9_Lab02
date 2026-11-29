@@ -290,10 +290,21 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
         with session.lock:
             return jsonify({"ok": True, "cnf": session.build_cnf_inspection()})
 
+    def _parse_json_object() -> dict[str, Any]:
+        raw = request.get_data(cache=True, as_text=True)
+        if not raw or not raw.strip():
+            return {}
+        parsed = request.get_json(force=True, silent=True)
+        if parsed is None:
+            raise ValueError("Invalid JSON payload.")
+        if not isinstance(parsed, dict):
+            raise ValueError("JSON request body must be an object.")
+        return parsed
+
     @app.post("/api/load")
     def load_puzzle():
-        body = request.get_json(force=True) or {}
         try:
+            body = _parse_json_object()
             with session.lock:
                 if "puzzle_json" in body and body["puzzle_json"] is not None:
                     session.load_custom_puzzle(body["puzzle_json"])
@@ -306,8 +317,8 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
 
     @app.post("/api/generate")
     def generate_random_puzzle():
-        body = request.get_json(silent=True) or {}
         try:
+            body = _parse_json_object()
             raw_size = body.get("grid_size", 3)
             if isinstance(raw_size, bool) or not isinstance(raw_size, int):
                 raise ValueError("grid_size must be integer 3 or 4.")
@@ -342,8 +353,8 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
 
     @app.post("/api/settings")
     def update_settings():
-        body = request.get_json(force=True) or {}
         try:
+            body = _parse_json_object()
             with session.lock:
                 if "encoding_mode" in body:
                     session.encoding_mode = EncodingMode(str(body["encoding_mode"]).upper())
@@ -360,8 +371,8 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
 
     @app.post("/api/verdict")
     def submit_verdict():
-        body = request.get_json(force=True) or {}
         try:
+            body = _parse_json_object()
             with session.lock:
                 cell_id = str(body["cell_id"]).strip()
                 verdict = Status(str(body["verdict"]).strip().upper())
@@ -371,14 +382,18 @@ def create_app(puzzles_dir: Path | None = None) -> Flask:
                 resolved_cid = pre_state.board.resolve_cell_id(cell_id)
                 already_open = pre_state.get_cell(resolved_cid).is_revealed
 
-                agent = session.make_agent()
-                _, entailed_st, sat_queries, kb_pre = agent.classify_single_cell(
-                    pre_state, resolved_cid
-                )
+                entailed_st = Status.UNKNOWN
+                sat_queries: list[Any] = []
+                kb_pre = None
+                if not already_open:
+                    agent = session.make_agent()
+                    _, entailed_st, sat_queries, kb_pre = agent.classify_single_cell(
+                        pre_state, resolved_cid
+                    )
 
                 res = session.engine.submit_verdict(resolved_cid, verdict)
 
-                if not already_open:
+                if not already_open and kb_pre is not None:
                     step_stats = SolverStats()
                     for q in sat_queries:
                         step_stats.merge(q.stats)
