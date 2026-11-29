@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -18,16 +19,26 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
-def run_cli_solve(puzzle_path: str, encoding: str, heuristic: str, prune: bool) -> None:
+def run_cli_solve(puzzle_path: str, encoding: str, heuristic: str, prune: bool) -> int:
     from agent.deductive_agent import DeductiveLogicAgent
     from engine.game_engine import GameEngine
     from engine.puzzle_loader import PuzzleLoader
     from models.enums import EncodingMode
     from solver.dpll import BranchingHeuristic
 
-    enc_mode = EncodingMode(encoding.upper())
-    heur_mode = BranchingHeuristic(heuristic.upper())
-    puzzle = PuzzleLoader.load_file(puzzle_path)
+    path = Path(puzzle_path)
+    if not path.is_file():
+        print(f"Error: Puzzle file not found: {puzzle_path}", file=sys.stderr)
+        return 1
+
+    try:
+        enc_mode = EncodingMode(encoding.upper())
+        heur_mode = BranchingHeuristic(heuristic.upper())
+        puzzle = PuzzleLoader.load_file(path)
+    except (json.JSONDecodeError, ValueError, OSError) as exc:
+        print(f"Error: Failed to load puzzle '{puzzle_path}': {exc}", file=sys.stderr)
+        return 1
+
     engine = GameEngine(puzzle, encoding_mode=enc_mode)
     agent = DeductiveLogicAgent(
         encoding_mode=enc_mode,
@@ -65,6 +76,7 @@ def run_cli_solve(puzzle_path: str, encoding: str, heuristic: str, prune: bool) 
         f"{report.total_stats.backtracks} backtracks"
     )
     print(f"Total Runtime  : {report.wall_runtime_sec * 1000.0:.2f} ms")
+    return 0
 
 
 def main() -> None:
@@ -122,7 +134,9 @@ def main() -> None:
         return
 
     if args.cli:
-        run_cli_solve(args.cli, args.encoding, args.heuristic, args.prune)
+        rc = run_cli_solve(args.cli, args.encoding, args.heuristic, args.prune)
+        if rc != 0:
+            sys.exit(rc)
         return
 
     from gui.app import launch_gui
