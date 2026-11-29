@@ -145,7 +145,7 @@ DPLL Counters  : 3 decisions, 449 propagations, 0 backtracks
 python -m pytest tests -v
 ```
 
-Hiện có **37 test, tất cả pass** (khoảng 20–35 giây). Các file test:
+Hiện có **45 test, tất cả pass** (khoảng 20–35 giây). Các file test:
 
 | File | Kiểm tra gì |
 | :--- | :--- |
@@ -155,7 +155,9 @@ Hiện có **37 test, tất cả pass** (khoảng 20–35 giây). Các file test
 | `test_regions_clues.py` | Hàng, cột, hàng xóm (góc/cạnh/giữa), danh sách ô, vùng mở rộng, validator bắt lỗi tham số |
 | `test_agent_engine.py` | Tách engine/agent, NOT_PROVABLE/CONTRADICTED, giải đủ cả 2 kiểu mã hóa, hint MUS, STUCK/INCONSISTENT, bộ sinh đề |
 | `test_coupled_backtracking.py` | Các màn "coupled" buộc DPLL phải quay lui, Jeroslow-Wang giảm số lần quay lui |
-| `test_gui_api.py` | Các API của web (load, verdict, hint, highlight, step, auto-solve, uniqueness, **không lộ đáp án**). So sánh A/B không làm đổi bàn chơi. Bấm step sau khi SOLVED/STUCK không sinh trace trùng. INCONSISTENT_KB. Viết hoa tên trong clue ghép. `/api/generate`, load JSON tự tạo, restart, settings |
+| `test_gui_api.py` | Các API của web (load, verdict, hint, highlight, step, auto-solve, uniqueness, **không lộ đáp án**). So sánh A/B không làm đổi bàn chơi. Bấm step sau khi SOLVED/STUCK không sinh trace trùng. INCONSISTENT_KB. Viết hoa tên trong clue ghép. `/api/generate`, load JSON tự tạo, restart, settings. JSON sai định dạng trả lỗi 400, gọi kết luận cho ô đã lật |
+| `test_cli.py` | Chế độ `--cli`: giải màn hợp lệ, báo lỗi rõ ràng khi file không tồn tại hoặc JSON sai |
+| `test_hint_and_puzzles.py` | Gợi ý ở SOLVED/STUCK/INCONSISTENT, tính tối thiểu của tập clue MUS, kiểm tra cả 19 màn có sẵn |
 
 ---
 

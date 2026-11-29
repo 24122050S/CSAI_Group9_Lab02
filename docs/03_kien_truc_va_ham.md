@@ -38,7 +38,7 @@ Source/
 ├── gui/                    # Flask + HTML/CSS/JS
 ├── experiments/            # Benchmark + vẽ biểu đồ
 ├── puzzles/                # 19 file JSON (3x3: 6, 4x4: 7, 5x5: 6)
-└── tests/                  # 37 test
+└── tests/                  # 45 test
 ```
 
 ### 0.2. Ba "vùng" dữ liệu và luồng một nước đi
@@ -277,7 +277,7 @@ Tổng cộng **5 mệnh đề**, khớp với trace. Kiểm tra B1: thêm giả
 | `AND` | OR các phủ định (De Morgan) |
 | `OR` | AND các phủ định |
 | `IMPLIES(A, B)` | `A ∧ ¬B` |
-| `CONNECTED` | ⚠️ **không hỗ trợ**, ném `ValueError`. Validator chặn trường hợp `CONNECTED` đứng **trực tiếp** ở vế trái IMPLIES, nhưng **lồng sâu hơn** (ví dụ `IMPLIES(AND(CONNECTED, …), …)`) thì qua được validator và chỉ lỗi lúc mã hóa (xem file 04) |
+| `CONNECTED` | ⚠️ **không hỗ trợ**, ném `ValueError`. Validator chặn `CONNECTED` xuất hiện **ở bất kỳ độ sâu nào** trong vế trái IMPLIES (hàm `_contains_connected` duyệt đệ quy, thêm ở commit `d063dec`), ví dụ `IMPLIES(AND(CONNECTED, …), …)` bị từ chối ngay khi đọc đề. `CONNECTED` ở vế phải vẫn dùng bình thường |
 
 #### g) Mở rộng 5: liên thông (`_encode_connected`)
 
