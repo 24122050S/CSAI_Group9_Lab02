@@ -252,6 +252,33 @@ class TestGUIWebEndpoints(unittest.TestCase):
         self.assertEqual(bad_resp.status_code, 400)
         self.assertFalse(bad_resp.get_json()["ok"])
 
+    def test_malformed_json_returns_json_400_and_revealed_verdict_skips_sat(self) -> None:
+        for endpoint in ("/api/load", "/api/settings", "/api/verdict", "/api/generate"):
+            bad = self.client.post(
+                endpoint,
+                data="{not-valid-json",
+                content_type="application/json",
+            )
+            self.assertEqual(bad.status_code, 400)
+            payload = bad.get_json()
+            self.assertIsNotNone(payload)
+            self.assertFalse(payload["ok"])
+
+            non_obj = self.client.post(endpoint, json=["not", "an", "object"])
+            self.assertEqual(non_obj.status_code, 400)
+            self.assertFalse(non_obj.get_json()["ok"])
+
+        # Submitting a verdict on an already-revealed cell (A1) must not run extra SAT calls
+        self.client.post("/api/load", json={"puzzle_id": "3x3_01_core_intro"})
+        res = self.client.post(
+            "/api/verdict", json={"cell_id": "A1", "verdict": "INNOCENT"}
+        )
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertEqual(data["submission"]["status_code"], "ALREADY_REVEALED")
+        self.assertEqual(data["telemetry"]["total_sat_calls"], 0)
+        self.assertEqual(data["telemetry"]["traces"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
