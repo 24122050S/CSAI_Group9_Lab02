@@ -141,6 +141,9 @@ class TestBuiltInPuzzleCatalog(unittest.TestCase):
 
     def test_sample_custom_puzzle_in_docs_is_valid_and_solvable(self) -> None:
         sample_path = self.source_dir.parent / "docs" / "sample_custom_3x3.json"
+        if not sample_path.parent.is_dir():
+            # The submission zip ships only Source/ and Report.pdf (Section 5), without the repo-level docs/
+            self.skipTest("repo-level docs/ folder is not part of the submission package")
         self.assertTrue(sample_path.exists())
         puzzle = PuzzleLoader.load_file(sample_path)
         engine = GameEngine(puzzle)
