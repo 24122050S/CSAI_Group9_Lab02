@@ -130,7 +130,7 @@ Giảng viên đánh giá cao nhóm biết giới hạn của mình. Mục "Expe
 | :--- | :--- |
 | DPLL đơn giản | Không có watched literals, CDCL, học mệnh đề hay restart. Mỗi nhánh copy `dict`. Đủ cho ≤ 5×5 nhưng không mở rộng tốt |
 | Xây lại KB mỗi bước | Không dùng lại kết quả hay mệnh đề của bước trước |
-| `CONNECTED` không phủ định được | Không dùng được bên trong vế trái IMPLIES hay trong AND/OR bị phủ định. Validator chỉ chặn trường hợp trực tiếp; **lồng sâu thì qua validator rồi lỗi lúc mã hóa** (đã thử: `IMPLIES(AND(CONNECTED, FACT), FACT)` báo `ValueError`). Không màn có sẵn nào dính |
+| `CONNECTED` không phủ định được | Không dùng được bên trong vế trái IMPLIES hay trong AND/OR bị phủ định. Validator chặn mọi trường hợp, kể cả lồng sâu: `IMPLIES(AND(CONNECTED, FACT), FACT)` bị từ chối ngay khi đọc đề (kiểm tra đệ quy, commit `d063dec` của Đạt). Không màn có sẵn nào dính |
 | Cấu hình benchmark 4 gộp 2 kỹ thuật | Không tách được đóng góp của PLE và pruning |
 | `cmp_neg` thừa | Thêm biến và mệnh đề không cần thiết |
 | `FACT` và `BETWEEN` | Có cài và có test nhưng **không xuất hiện** ở màn nào (FACT chỉ nằm trong clue ghép) |
@@ -151,7 +151,7 @@ Chuẩn bị trước: mở terminal ở `Source/`, chạy `python main.py`, m�
 6. **Màn ambiguous, rồi màn inconsistent** (1 phút): STUCK và INCONSISTENT.
 7. **Màn 5x5 Figure 1 showcase** (30 giây): clue ghép và clue liên thông, bấm Kiểm tra Duy nhất.
 8. **So sánh DPLL** trên màn `4x4_06_coupled_crucible` (30 giây): Jeroslow-Wang quay lui ít hơn Fixed Order, witness pruning gọi SAT ít hơn. Nhấn mạnh rằng đây là sandbox, bàn đang chơi không đổi.
-9. (Nếu được hỏi) chạy `python -m pytest tests -q` để có 37 passed.
+9. (Nếu được hỏi) chạy `python -m pytest tests -q` để có 45 passed.
 
 ---
 
@@ -196,4 +196,4 @@ Mỗi người nên tự luyện **giải thích to thành tiếng** trong 1 ph�
 - [ ] Zip lớn hơn 20MB thì upload Drive và nộp link.
 - [ ] Mở lại `Report.pdf`: link video đúng, không còn chữ `REPLACE_WITH`, `StudentID_`, `Member 1`.
 - [ ] Phụ lục GenAI: ghi trung thực, **mỗi người phải giải thích được phần code mình đứng tên**.
-- [ ] Chạy `python -m pytest tests -q` lần cuối (kỳ vọng 37 passed).
+- [ ] Chạy `python -m pytest tests -q` lần cuối (kỳ vọng 45 passed).
