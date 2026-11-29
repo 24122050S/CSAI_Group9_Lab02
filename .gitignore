@@ -40,3 +40,6 @@ Report/*.toc
 Report/*.fdb_latexmk
 Report/*.fls
 Report/*.synctex.gz
+
+# Compiled copy of the report (submission copy lives at repo root as Report.pdf)
+Report/report.pdf
